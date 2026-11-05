@@ -1,0 +1,19 @@
+diff --git a/R/step_5c_diminishing_returns.R b/R/step_5c_diminishing_returns.R
+index 64056de..f7d23b0 100644
+--- a/R/step_5c_diminishing_returns.R
++++ b/R/step_5c_diminishing_returns.R
+@@ -95,11 +95,11 @@ step_5c_diminishing_returns <- function(
+       x <- df_ads_step5b[, cols_to_adstock[i]]
+ 
+       # calculate s-curve
+-      gammaTrans <- round(quantile(seq(range(x)[1], range(x)[2], length.out = 100), gamma_saturation), 4)
++      gammaTrans <- round(quantile(seq(range(x)[1], range(x)[2], length.out = 100), gamma_saturation[i]), 4) # oss_laptop_v1 patch 0002: channel i's gamma (was the whole vector, recycled over days)
+       if (is.null(x_marginal)) {
+-        x_scurve <- x**alpha_saturation / (x**alpha_saturation + gammaTrans**alpha_saturation) # plot(x_scurve) summary(x_scurve)
++        x_scurve <- x**alpha_saturation[i] / (x**alpha_saturation[i] + gammaTrans**alpha_saturation[i]) # plot(x_scurve) summary(x_scurve)
+       } else {
+-        x_scurve <- x_marginal**alpha_saturation / (x_marginal**alpha_saturation + gammaTrans**alpha_saturation)
++        x_scurve <- x_marginal**alpha_saturation[i] / (x_marginal**alpha_saturation[i] + gammaTrans**alpha_saturation[i])
+       }
+ 
+       # multiply s-curve with that unit of media

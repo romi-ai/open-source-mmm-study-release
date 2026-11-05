@@ -1,0 +1,15 @@
+R version 4.6.0 (2026-04-24) 
+Robyn 3.12.1 
+prophet 1.1.7 
+siMMMulator 1.1.0 
+msm 1.8.2 
+dplyr 1.2.1 
+data.table 1.18.4 
+jsonlite 2.0.0 
+reticulate 1.46.0 
+nloptr 2.2.1 
+glmnet 5.0 
+lares 5.4.0 
+rstan 2.32.7 
+doParallel 1.0.17 
+foreach 1.5.2 

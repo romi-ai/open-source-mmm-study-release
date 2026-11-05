@@ -1,0 +1,8 @@
+Open-source MMM laptop study
+Copyright 2026 ROMI AI, LLC
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+The study fetches generator sources from Google Meridian and PyMC Labs' mmm-param-recovery
+(Apache-2.0) and Meta's siMMMulator (MIT) at pinned commits and applies the patches in
+osstudy/generators/patches/. Their license notices are in licenses/.

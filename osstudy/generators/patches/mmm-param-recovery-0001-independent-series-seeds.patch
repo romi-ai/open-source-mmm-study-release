@@ -1,0 +1,42 @@
+diff --git a/mmm_data_generator/core.py b/mmm_data_generator/core.py
+index 1adcd2c..911aaf4 100644
+--- a/mmm_data_generator/core.py
++++ b/mmm_data_generator/core.py
+@@ -169,6 +169,19 @@ def generate_mmm_dataset(
+         raise RuntimeError(f"Data generation failed: {e}")
+ 
+ 
++def _stream_seed(seed: Optional[int], kind: int, region_idx: int, idx: int) -> Optional[int]:
++    """Seed of one spend (kind 0) or control (kind 1) series.
++
++    oss_laptop_v1 patch: upstream derives it as seed + region_idx * 1000 + idx * 100, which gives
++    a control the stream of the channel with the same index in its region, and channel idx + 10
++    of a region the stream of channel idx of the next region. A SeedSequence keyed by
++    (seed, kind, region, index) gives every series its own stream.
++    """
++    if seed is None:
++        return None
++    return int(np.random.SeedSequence([int(seed), kind, region_idx, idx]).generate_state(1)[0])
++
++
+ def _generate_time_index(config: MMMDataConfig) -> pd.DatetimeIndex:
+     """Generate time index for the dataset."""
+     if config.start_date:
+@@ -231,7 +244,7 @@ def _generate_channel_spend_data(
+         for i, channel in enumerate(regional_channels):
+             # Generate independent spend pattern for this region
+             # Use region-specific seed for independence
+-            region_seed = config.seed + region_idx * 1000 + i * 100 if config.seed is not None else None
++            region_seed = _stream_seed(config.seed, 0, region_idx, i)
+             
+             base_spend = generate_channel_spend(
+                 channel, time_index, region_seed
+@@ -271,7 +284,7 @@ def _generate_control_variables(
+         for idx, _control in enumerate(regional_control_variables):
+             # Generate independent control effect for this region
+             # Use region-specific seed for independence
+-            region_seed = config.seed + region_idx * 1000 + idx * 100 if config.seed is not None else None
++            region_seed = _stream_seed(config.seed, 1, region_idx, idx)
+             
+             # Convert ChannelConfig to ControlConfig using the new from_channel_config method
+             control = ControlConfig.from_channel_config(_control)

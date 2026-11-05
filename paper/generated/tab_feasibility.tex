@@ -1,0 +1,74 @@
+\begin{longtable}{lllcclrrrr}
+\caption{\feasibilitycaption}\label{tab:feasibility}\\
+\toprule
+ & & & & & & \multicolumn{4}{c}{\shortstack{Strict-screen\\diagnostics}} \\
+\cmidrule(lr){7-10}
+Data & Configuration & Strict & Pilots (min) & Eval. & $\hat R<1.2$ & $\hat R$ & Bulk ESS & Tail ESS & Div. \\
+\midrule
+\endfirsthead
+\toprule
+ & & & & & & \multicolumn{4}{c}{\shortstack{Strict-screen\\diagnostics}} \\
+\cmidrule(lr){7-10}
+Data & Configuration & Strict & Pilots (min) & Eval. & $\hat R<1.2$ & $\hat R$ & Bulk ESS & Tail ESS & Div. \\
+\midrule
+\endhead
+\bottomrule
+\endfoot
+PyMC Labs Reference & Meridian national & rejected\textsuperscript{r} & 2.0 / 1.8 & -- & admitted & 1.011 &  &  &  \\
+PyMC Labs Reference & PyMC-Marketing national & admitted & 0.5 / 0.6 & 8/10 & admitted &  &  &  &  \\
+PyMC Labs Reference & Robyn national & admitted & 3.3 / 3.4 & 10/10 & admitted &  &  &  &  \\
+PyMC Labs Reference & Meridian geo & admitted\textsuperscript{r} & 3.6 / 3.6 & 9/10 & admitted &  &  &  &  \\
+PyMC Labs Reference & PyMC-Marketing geo & rejected\textsuperscript{r} & 2.5 & -- & admitted & 1.088 & 36 & 108 &  \\
+Google Reference & Meridian national & admitted & 0.5 / 0.5 & 2/10 & admitted &  &  &  &  \\
+Google Reference & PyMC-Marketing national & admitted\textsuperscript{r} & 0.3 / 0.4 & 8/10 & admitted &  &  &  &  \\
+Google Reference & Robyn national & admitted & 3.3 / 3.4 & 10/10 & admitted &  &  &  &  \\
+Google Reference & Meridian geo & rejected\textsuperscript{r} & 7.2 & -- & admitted & 1.026 & 150 & 180 &  \\
+Google Reference & PyMC-Marketing geo & admitted & 1.0 / 1.3 & 7/10 & admitted &  &  &  &  \\
+Meta Reference & Meridian national & admitted & 2.2 / 1.4 & 5/10 & admitted &  &  &  &  \\
+Meta Reference & PyMC-Marketing national & rejected\textsuperscript{r} & 1.0 & -- & rejected & 1.097 & 41 & 36 & 8 \\
+Meta Reference & Robyn national & admitted & 3.4 / 3.3 & 10/10 & admitted &  &  &  &  \\
+Meta Reference & Meridian geo & rejected\textsuperscript{r} & 7.1 & -- & admitted &  & 325 & 167 & 2 \\
+Meta Reference & PyMC-Marketing geo & admitted & 1.7 / 1.6 & 10/10 & admitted &  &  &  &  \\
+Google Media16 & Meridian national & admitted\textsuperscript{r} & 1.1 / 1.0 & 9/10 & admitted &  &  &  &  \\
+Google Media16 & PyMC-Marketing national & admitted\textsuperscript{r} & 1.2 / 1.1 & 5/10 & admitted &  &  &  &  \\
+Google Media16 & Robyn national & admitted & 4.0 / 4.2 & 10/10 & admitted &  &  &  &  \\
+Google Media16 & Meridian geo & rejected\textsuperscript{r} & 9.7 & -- & admitted & 1.013 & 200 & 313 &  \\
+Google Media16 & PyMC-Marketing geo & admitted & 3.8 / 3.8 & 10/10 & admitted &  &  &  &  \\
+Meta Media16 & Meridian national & rejected\textsuperscript{r} & 2.8 / 3.2 & -- & admitted &  &  &  & 2 \\
+Meta Media16 & PyMC-Marketing national & rejected\textsuperscript{r} & 1.7 & -- & rejected & 1.678 & 7 & 13 & 18 \\
+Meta Media16 & Robyn national & admitted & 4.0 / 4.3 & 10/10 & admitted &  &  &  &  \\
+Meta Media16 & Meridian geo & rejected\textsuperscript{r} & 10.9 & -- & admitted &  & 240 & 113 &  \\
+Meta Media16 & PyMC-Marketing geo & admitted & 3.3 / 3.3 & 10/10 & admitted &  &  &  &  \\
+PyMC Labs Media16 & Meridian national & admitted\textsuperscript{r} & 3.1 / 3.0 & 8/10 & admitted &  &  &  &  \\
+PyMC Labs Media16 & PyMC-Marketing national & admitted & 0.9 / 0.9 & 7/10 & admitted &  &  &  &  \\
+PyMC Labs Media16 & Robyn national & admitted & 4.0 / 4.0 & 10/10 & admitted &  &  &  &  \\
+PyMC Labs Media16 & Meridian geo & admitted\textsuperscript{r} & 5.7 / 5.7 & 10/10 & admitted &  &  &  &  \\
+PyMC Labs Media16 & PyMC-Marketing geo & rejected\textsuperscript{r} & 7.8 / 8.8 & -- & admitted & 1.122 & 24 & 170 &  \\
+Meta Product & Meridian per-product & rejected\textsuperscript{r} & 4.6 & -- & admitted &  &  &  & 7 \\
+Meta Product & PyMC-Marketing product & rejected\textsuperscript{r} & 2.4 & -- & rejected & 1.415 & 8 & 13 & 330 \\
+Meta Product & Robyn per-product & costly & 10.1 / 9.9 & -- & costly &  &  &  &  \\
+Meta Product & Meridian per-product geo & rejected\textsuperscript{r} & 19.8 & -- & costly & 1.011 & 207 & 125 & 3 \\
+PyMC Labs Product & Meridian per-product & rejected\textsuperscript{r} & 4.2 / 3.9 & -- & admitted &  & 392 &  & 1 \\
+PyMC Labs Product & PyMC-Marketing product & admitted & 1.8 / 1.8 & 9/10 & admitted &  &  &  &  \\
+PyMC Labs Product & Robyn per-product & costly & 11.3 / 10.8 & -- & costly &  &  &  &  \\
+PyMC Labs Product & Meridian per-product geo & admitted\textsuperscript{r} & 8.4 / 8.9 & 7/10 & admitted &  &  &  &  \\
+Google Product & Meridian per-product & admitted\textsuperscript{r} & 1.8 / 2.1 & 3/10 & admitted &  &  &  &  \\
+Google Product & PyMC-Marketing product & rejected\textsuperscript{r} & 1.7 & -- & admitted &  &  &  & 7 \\
+Google Product & Robyn per-product & costly & 10.5 / 10.3 & -- & costly &  &  &  &  \\
+Google Product & Meridian per-product geo & rejected\textsuperscript{r} & 20.9 & -- & costly & 1.024 & 171 & 300 &  \\
+PyMC Labs Geo16 & Meridian national & admitted\textsuperscript{r} & 2.0 / 1.5 & 9/10 & admitted &  &  &  &  \\
+PyMC Labs Geo16 & PyMC-Marketing national & admitted & 0.6 / 0.6 & 7/10 & admitted &  &  &  &  \\
+PyMC Labs Geo16 & Robyn national & admitted & 3.4 / 3.5 & 10/10 & admitted &  &  &  &  \\
+PyMC Labs Geo16 & Meridian geo & rejected\textsuperscript{r} & 4.4 & -- & admitted & 1.013 &  &  &  \\
+PyMC Labs Geo16 & PyMC-Marketing geo & rejected\textsuperscript{r} & 6.6 & -- & rejected & 1.736 & 6 & 101 &  \\
+Google Geo16 & Meridian national & admitted & 0.7 / 0.5 & 2/10 & admitted &  &  &  &  \\
+Google Geo16 & PyMC-Marketing national & rejected\textsuperscript{r} & 0.4 & -- & admitted &  &  &  & 2 \\
+Google Geo16 & Robyn national & admitted & 3.5 / 3.7 & 10/10 & admitted &  &  &  &  \\
+Google Geo16 & Meridian geo & rejected\textsuperscript{r} & 10.9 & -- & admitted & 1.019 & 170 & 313 &  \\
+Google Geo16 & PyMC-Marketing geo & admitted\textsuperscript{r} & 7.1 / 2.9 & 9/10 & admitted &  &  &  &  \\
+Meta Geo16 & Meridian national & rejected\textsuperscript{r} & 1.1 & -- & admitted &  &  &  & 3 \\
+Meta Geo16 & PyMC-Marketing national & rejected\textsuperscript{r} & 1.0 & -- & rejected & 2.174 & 5 & 12 &  \\
+Meta Geo16 & Robyn national & admitted & 3.5 / 3.5 & 10/10 & admitted &  &  &  &  \\
+Meta Geo16 & Meridian geo & rejected\textsuperscript{r} & 18.3 & -- & costly & 1.014 & 278 & 276 & 2 \\
+Meta Geo16 & PyMC-Marketing geo & admitted & 4.2 / 4.0 & 10/10 & admitted &  &  &  &  \\
+\end{longtable}

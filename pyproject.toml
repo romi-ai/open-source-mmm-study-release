@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "open-source-mmm-study"
+version = "1.0.0"
+description = "Laptop study of Meridian, PyMC-Marketing and Robyn across open-source synthetic data generators"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+dependencies = ["numpy", "pandas", "scipy", "pyyaml", "matplotlib", "xlsxwriter", "psutil"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[tool.setuptools.packages.find]
+include = ["osstudy*"]
+
+[tool.setuptools.package-data]
+osstudy = ["engines/*.R", "generators/*.R", "generators/patches/*.patch"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests/oss"]
+markers = ["slow: runs an upstream generator or imports engine dependencies"]
+addopts = "-m 'not slow'"
+filterwarnings = ["ignore::FutureWarning", "ignore::DeprecationWarning"]

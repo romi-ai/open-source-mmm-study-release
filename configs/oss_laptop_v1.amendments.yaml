@@ -1,0 +1,11 @@
+# Scoring amendments to oss_laptop_v1, made after the freeze (docs/oss_laptop_v1/decisions.md).
+#
+# Read only by the scoring code, through osstudy/config.py Study.scoring_allocation. Only the keys
+# listed in config.AMENDABLE may appear here, so nothing in this file can change how a fit runs.
+# The frozen configuration, configs/oss_laptop_v1.yaml, stays byte-identical to the one freeze.json
+# records, and `evaluate` keeps running against it.
+
+allocation:
+  oracle_units: 64000           # D14: the numerical oracle's resolution (a multiple of budget_units, so every
+                                # model plan is also a plan of the oracle's grid); was budget_units
+  expected_response: true       # D15: also score every plan against the expected-response truth (sensitivity)

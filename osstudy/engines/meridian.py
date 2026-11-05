@@ -1,0 +1,352 @@
+"""Meridian (google-meridian, JAX backend on CPU) fitted to one observed bundle.
+
+Configurations (configs/oss_laptop_v1.yaml):
+    meridian/national         national-brand     one national model
+    meridian/geo              geo-brand          one model over the geographies
+    meridian/per_product      national-product   one national model per product; the iteration is the three
+    meridian/per_product_geo  geo-product        one geographic model per product
+
+Inputs, per model (docs/oss_laptop_v1/decisions.md records the reasons):
+    kpi          the KPI of the training weeks; kpi_type 'non_revenue' without revenue_per_kpi, so
+                 Meridian uses its total-paid-media-contribution prior, which depends on spend
+                 shares and not on the currency scale of the KPI. No platform is told the ROI scale.
+    media        the bundle's media variable (impressions, clicks, or spend where the family has no
+                 exposure metric), for the initialization, training and test weeks: Meridian takes
+                 media history before the first KPI week natively (media_time longer than time).
+                 S3 sensitivity (decisions.md D16): OSSTUDY_MERIDIAN_MEDIA_HISTORY=training drops
+                 the initialization weeks, so media starts at the first training week as it does
+                 for PyMC-Marketing and Robyn, and adstock starts from zero there
+    media_spend  the bundle's spend
+    controls     the bundle's controls, less any constant over the training window
+    population   the bundle's population where the family has one, else equal
+
+Held-out weeks. Meridian has no forecasting method (Analyzer.expected_outcome is defined on the
+model's own weeks), so the test weeks are part of the model's time axis and are excluded from the
+likelihood with ModelSpec.holdout_id. The bundle carries no test KPI; the KPI array needs a value
+there, and gets each geography's training mean (it also feeds the KPI scaling).
+
+Time effects. Knots are chosen by Meridian's automatic knot selection (meridian.model.knots.AKS)
+run on the TRAINING weeks only and passed as explicit locations, so no knot lies in the held-out
+weeks, where it would be identified by its prior alone; after the last knot the time effect keeps
+its last value, which is what the test-window forecast uses.
+
+Allocation response (decisions.md D11), after every product's fit, outputs and diagnostics, under
+the allocation clock (_common.allocation_response). Per channel and multiplier m of the allocation
+grid, the window-plan response: Analyzer.incremental_outcome with the media of the test weeks
+scaled by m (scaling_factor1; media_selected_times = the test weeks) against zero
+(scaling_factor0), the outcome counted over the test weeks (selected_times), every earlier week's
+media as observed, the model's own media transformer (fitted scaling); summed over geographies, the
+posterior mean. Checked at the grid's ends against expected_outcome with the window media rewritten.
+"""
+from __future__ import annotations
+
+import importlib.metadata
+import os
+import sys
+
+os.environ.setdefault('JAX_PLATFORMS', 'cpu')
+os.environ.setdefault('TF_CPP_MIN_LOG_LEVEL', '2')
+
+from ._common import allocation_grid, allocation_response, overrides as _overrides, interval, parse_args, recording   # starts the process timer
+
+import numpy as np
+import pandas as pd
+
+from .. import bundle
+from ..config import load
+from . import _diag
+
+JOINT_TOLERANCE = 1e-3        # the response's check against the rewritten-media expected outcome (float32 sums)
+MODES = {'national': 'national-brand', 'geo': 'geo-brand', 'per_product': 'national-product', 'per_product_geo': 'geo-product'}
+
+
+def engine_version() -> str:
+    parts = [f"google-meridian {importlib.metadata.version('google-meridian')}"]
+    for dist in ('jax', 'tfp-nightly', 'tensorflow', 'numpy'):
+        try:
+            parts.append(f'{dist} {importlib.metadata.version(dist)}')
+        except importlib.metadata.PackageNotFoundError:
+            pass
+    return ', '.join(parts)
+
+
+def settings_for(configuration: str) -> dict:
+    study = load()
+    s = study.engine_settings('meridian')
+    s.update(configuration=configuration, adstock='geometric', saturation='hill',
+             holdout='test weeks in ModelSpec.holdout_id; their KPI imputed by the geography\'s training mean',
+             knot_rule='AKS on the training weeks, explicit locations', threads='4 chains in one process (JAX)',
+             interval=study.raw['scoring']['interval'], allocation_grid=allocation_grid(study))
+    s.update(_overrides())
+    if os.environ.get('OSSTUDY_MERIDIAN_KPI_SCALING'):        # S2 sensitivity (decisions.md D16)
+        s['kpi_scaling'] = os.environ['OSSTUDY_MERIDIAN_KPI_SCALING']
+    if os.environ.get('OSSTUDY_MERIDIAN_MEDIA_HISTORY'):      # S3 sensitivity (decisions.md D16)
+        s['media_history'] = os.environ['OSSTUDY_MERIDIAN_MEDIA_HISTORY']
+    if os.environ.get('OSSTUDY_QUICK') == '1':
+        s.update(chains=2, adapt=100, burnin=50, keep=100, quick=True)
+    return s
+
+
+def _cube(df, geos, dates, cols):
+    idx = pd.MultiIndex.from_product([geos, dates], names=['geography', 'date'])
+    wide = df.set_index(['geography', 'date'])[list(cols)].reindex(idx)
+    if wide.isna().any().any():
+        raise ValueError('missing geography-weeks in the observed bundle')
+    return wide.to_numpy(float).reshape(len(geos), len(dates), len(cols))
+
+
+def _input_data(arrays, geos, times, media_times, channels, controls):
+    import xarray as xr
+    from meridian.data import input_data as mdata
+    kw = dict(
+        kpi=xr.DataArray(arrays['kpi'], dims=['geo', 'time'], coords={'geo': geos, 'time': times}, name='kpi'),
+        kpi_type='non_revenue',
+        media=xr.DataArray(arrays['media'], dims=['geo', 'media_time', 'media_channel'],
+                           coords={'geo': geos, 'media_time': media_times, 'media_channel': channels}, name='media'),
+        media_spend=xr.DataArray(arrays['spend'], dims=['geo', 'time', 'media_channel'],
+                                 coords={'geo': geos, 'time': times, 'media_channel': channels}, name='media_spend'),
+        population=xr.DataArray(arrays['population'], dims=['geo'], coords={'geo': geos}, name='population'),
+    )
+    if controls:
+        kw['controls'] = xr.DataArray(arrays['controls'], dims=['geo', 'time', 'control_variable'],
+                                      coords={'geo': geos, 'time': times, 'control_variable': controls}, name='controls')
+    return mdata.InputData(**kw)
+
+
+def _fit_one(obs, product, settings, timer):
+    """One Meridian model on one product's rows. Returns fitted, cells, totals, diagnostics."""
+    from meridian.analysis import analyzer as manalyzer
+    from meridian.model import knots as mknots
+    from meridian.model import model as mmodel
+    from meridian.model import spec as mspec
+
+    frame = obs.frame[obs.frame['product'] == product]
+    geos = sorted(frame['geography'].unique())
+    init_d, train_d, test_d = obs.dates('init'), obs.dates('train'), obs.dates('test')
+    if settings.get('media_history') == 'training':      # S3 sensitivity (decisions.md D16): no media before the first training week
+        init_d = []
+    model_d = train_d + test_d
+    fmt = lambda ds: [pd.Timestamp(d).strftime('%Y-%m-%d') for d in ds]
+    times, media_times = fmt(model_d), fmt(init_d + model_d)
+    n_train, n_times, n_geos = len(train_d), len(model_d), len(geos)
+
+    train = frame[frame['window'] == 'train']
+    media_cols = [obs.media(c) for c in obs.channels]
+    active = [c for c in obs.channels if train[obs.media(c)].sum() > 0]
+    dropped = [c for c in obs.channels if c not in active]
+    controls = [c for c in obs.controls if train[obs.control(c)].nunique() > 1]
+    dropped_controls = [c for c in obs.controls if c not in controls]
+
+    kpi = np.empty((n_geos, n_times))
+    kpi[:, :n_train] = _cube(train, geos, train_d, ['kpi'])[:, :, 0]
+    kpi[:, n_train:] = kpi[:, :n_train].mean(axis=1, keepdims=True)        # no held-out KPI exists here
+    modelled = frame[frame['window'] != 'init']
+    arrays = {
+        'kpi': kpi,
+        'media': _cube(frame, geos, init_d + model_d, [obs.media(c) for c in active]),
+        'spend': _cube(modelled, geos, model_d, [obs.spend(c) for c in active]),
+        'population': (train.groupby('geography')['population'].first().reindex(geos).to_numpy(float)
+                       if obs.has_population else np.ones(n_geos)),
+    }
+    if controls:
+        arrays['controls'] = _cube(modelled, geos, model_d, [obs.control(c) for c in controls])
+
+    # knots: Meridian's automatic selection on the training weeks only
+    train_arrays = {'kpi': kpi[:, :n_train], 'media': arrays['media'][:, :len(init_d) + n_train],
+                    'spend': arrays['spend'][:, :n_train], 'population': arrays['population']}
+    if controls:
+        train_arrays['controls'] = arrays['controls'][:, :n_train]
+    train_input = _input_data(train_arrays, geos, times[:n_train], media_times[:len(init_d) + n_train], active, controls)
+    try:
+        selected = [int(k) for k in np.asarray(mknots.AKS(train_input).automatic_knot_selection().knots).ravel()]
+        aks_error = None
+    except Exception as e:      # noqa: BLE001 - recorded; the model then has a single time-effect level
+        selected, aks_error = [], f'{type(e).__name__}: {e}'
+    knots = sorted(set(k for k in selected if 0 <= k < n_train)) or 1
+    if isinstance(knots, list) and len(knots) == 1:
+        knots = 1
+
+    scaling, spec_kw = {'kpi_scaling': settings.get('kpi_scaling', 'all weeks')}, {}
+    if settings.get('kpi_scaling') == 'training':
+        scaling, spec_kw = _training_only_scaling(arrays, n_train, n_geos, n_times)      # S2 sensitivity (decisions.md D16)
+    inp = _input_data(arrays, geos, times, media_times, active, controls)
+    holdout = np.array([False] * n_train + [True] * (n_times - n_train))
+    if n_geos > 1:
+        holdout = np.tile(holdout, (n_geos, 1))
+    spec = mspec.ModelSpec(max_lag=int(settings['max_lag']), knots=knots, holdout_id=holdout, **spec_kw)
+    mmm = mmodel.Meridian(input_data=inp, model_spec=spec)
+    if settings.get('kpi_scaling') == 'training':
+        kt = mmm.kpi_transformer
+        scaling.update(achieved_mean=float(np.asarray(kt.population_scaled_mean)), achieved_sd=float(np.asarray(kt.population_scaled_stdev)))
+        if not (np.isclose(scaling['achieved_mean'], scaling['training_mean'], rtol=1e-6)
+                and np.isclose(scaling['achieved_sd'], scaling['training_sd'], rtol=1e-6)):
+            raise RuntimeError(f'training-only KPI scaling not achieved: {scaling}')
+    timer.mark('data')
+    extra = {}
+    if settings.get('target_accept') is not None:      # NUTS dual-averaging target; Meridian's own default when unset
+        import immutabledict     # the JAX backend jit-compiles the sampler with this mapping as a static (hashable) argument
+        extra['dual_averaging_kwargs'] = immutabledict.immutabledict({'target_accept_prob': float(settings['target_accept'])})
+    mmm.sample_posterior(n_chains=int(settings['chains']), n_adapt=int(settings['adapt']), n_burnin=int(settings['burnin']),
+                         n_keep=int(settings['keep']), seed=int(settings['seed']), **extra)
+    timer.mark('fit')
+
+    az = manalyzer.Analyzer(mmm)
+    level = float(settings['interval'])
+    fitted = np.asarray(az.expected_outcome(aggregate_geos=False, aggregate_times=False, use_kpi=True)).mean(axis=(0, 1))
+    windows = {'train': times[:n_train], 'test': times[n_train:]}
+    cells, totals, decision = [], [], {}
+    for w, sel in windows.items():
+        # (chain, draw, geo, channel): expected KPI with the channel as observed minus with it at zero in every
+        # week (media_selected_times defaults to all), summed over the window's weeks
+        inc = np.asarray(az.incremental_outcome(use_kpi=True, selected_times=sel, aggregate_geos=False, aggregate_times=True))
+        flat = inc.reshape(-1, n_geos, len(active))
+        mean = flat.mean(axis=0)
+        lo, hi = interval(flat, level)
+        for gi, geo in enumerate(geos):
+            for ci, ch in enumerate(active):
+                cells.append({'product': product, 'geography': geo, 'channel': ch, 'window': w,
+                              'contribution': mean[gi, ci], 'lo': lo[gi, ci], 'hi': hi[gi, ci]})
+            for ch in dropped:
+                cells.append({'product': product, 'geography': geo, 'channel': ch, 'window': w, 'contribution': 0.0, 'lo': 0.0, 'hi': 0.0})
+        tot = flat.sum(axis=1)
+        tlo, thi = interval(tot, level)
+        for ci, ch in enumerate(active):
+            totals.append({'product': product, 'channel': ch, 'window': w, 'contribution': tot[:, ci].mean(), 'lo': tlo[ci], 'hi': thi[ci]})
+        for ch in dropped:
+            totals.append({'product': product, 'channel': ch, 'window': w, 'contribution': 0.0, 'lo': 0.0, 'hi': 0.0})
+        decision[f'contribution_{w}'] = inc.sum(axis=2)            # (chain, draw, channel)
+    fitted_rows = [{'product': product, 'geography': geo, 'window': 'train' if ti < n_train else 'test', 'date': times[ti],
+                    'fitted': fitted[gi, ti]} for gi, geo in enumerate(geos) for ti in range(n_times)]
+    timer.mark('predict')
+
+    post = mmm.inference_data.posterior
+    arrays_d = {name: np.asarray(post[name].transpose('chain', 'draw', ...).values) for name in post.data_vars}
+    diag = _diag.summarize({**arrays_d, **decision})
+    stats = mmm.inference_data.sample_stats
+    n_div = int(np.asarray(stats['diverging']).sum()) if 'diverging' in stats else None
+    extra = {}
+    for key in ('n_steps', 'tree_size', 'leapfrogs_taken'):
+        if key in stats:
+            steps = np.asarray(stats[key])
+            extra['max_tree_steps'] = int(steps.max())
+            extra['tree_depth_saturated'] = int((steps >= 2 ** 10 - 1).sum())      # max_tree_depth 10, Meridian's default
+            break
+    timer.mark('diagnostics')
+    state = {'product': product, 'az': az, 'active': active, 'dropped': dropped, 'test_times': windows['test'],
+             'media': arrays['media'], 'n_test': n_times - n_train}
+    return fitted_rows, cells, totals, state, {
+        **{k: diag[k] for k in ('rhat_max', 'ess_bulk_min', 'ess_tail_min', 'n_scalars', 'n_constant', 'finite', 'worst', 'per_variable')},
+        'divergences': n_div, **extra, 'sample_stats': sorted(stats.data_vars),
+        'geos': geos, 'n_knots': knots if isinstance(knots, int) else len(knots),
+        'knots': knots if isinstance(knots, list) else [0], 'aks_error': aks_error,
+        'dropped_channels': dropped, 'dropped_controls': dropped_controls, 'controls': controls, 'kpi_scaling': scaling,
+        'media_history': settings.get('media_history', 'all weeks'), 'n_media_times': len(media_times), 'n_times': n_times,
+        'population': 'bundle' if obs.has_population else 'equal',
+        'posterior_variables': sorted(arrays_d),
+    }
+
+
+def _training_only_scaling(arrays: dict, n_train: int, n_geos: int, n_times: int) -> tuple[dict, dict]:
+    """S2 sensitivity (decisions.md D16): Meridian's KPI scaling and its default ROI prior built from the
+    training weeks alone. Meridian scales the population-scaled KPI by its mean and standard deviation
+    over every geography and week, held-out weeks included, and its default prior is LogNormal with
+    mean p_mean * sum(KPI) / sum(spend) and sd p_sd * sum(KPI) / sqrt(sum(spend_c^2)) over all weeks.
+    Here the held-out weeks (excluded from the likelihood) are filled with the training mean plus and
+    minus the training sd in alternate weeks, so the scaling's mean and sd are exactly the training
+    ones; and the same prior formula on the training weeks' KPI and spend is passed as an explicit
+    roi_m prior (Meridian then does not apply its default). Fills `arrays['kpi']` in place."""
+    from meridian import backend, constants
+    from meridian.model import prior_distribution as mprior
+    kpi, pop = arrays['kpi'], arrays['population']
+    pc = kpi[:, :n_train] / pop[:, None]
+    mean, sd = float(pc.mean()), float(pc.std())
+    n_test = n_times - n_train
+    if n_test % 2 or mean - sd <= 0:
+        raise ValueError(f'training-only scaling needs an even number of held-out weeks and mean > sd ({n_test}, {mean}, {sd})')
+    sign = np.where((np.arange(n_test)[None, :] + np.arange(n_geos)[:, None]) % 2 == 0, 1.0, -1.0)
+    kpi[:, n_train:] = (mean + sign * sd) * pop[:, None]
+    k = float(kpi[:, :n_train].sum())
+    spend = arrays['spend'][:, :n_train, :].sum(axis=(0, 1))
+    roi_mean, roi_sd = constants.P_MEAN * k / spend.sum(), constants.P_SD * k / np.sqrt((spend ** 2).sum())
+    sigma = float(np.sqrt(np.log(roi_sd ** 2 / roi_mean ** 2 + 1)))
+    mu = float(np.log(roi_mean * np.exp(-sigma ** 2 / 2)))
+    prior = mprior.PriorDistribution(roi_m=backend.tfd.LogNormal(backend.cast(mu, backend.float_dtype), backend.cast(sigma, backend.float_dtype), name=constants.ROI_M))
+    return ({'kpi_scaling': 'training', 'training_mean': mean, 'training_sd': sd, 'roi_prior_mean': roi_mean,
+             'roi_prior_sd': roi_sd}, {'prior': prior})
+
+
+def _response(states: list, grid: list, clock) -> dict:
+    """The window-plan response of every product's channels (module docstring), and its check: at the
+    grid's ends, the sum over channels equals the change in Analyzer.expected_outcome when the window
+    media itself is rewritten (new_data, every channel at once) against the window media at zero, a
+    path that does not use the scaling factors or the two time selections."""
+    from meridian import backend
+    from meridian.analysis.analyzer import DataTensors
+
+    def incremental(az, sel, m, n_ch):
+        return np.asarray(az.incremental_outcome(use_kpi=True, selected_times=sel, media_selected_times=sel, scaling_factor0=0.0,
+                                                 scaling_factor1=float(m), aggregate_geos=True, aggregate_times=True)).reshape(-1, n_ch).mean(axis=0)
+
+    def joint(az, media, n_test, m):
+        out = []
+        for x in (np.where(np.arange(media.shape[1])[None, :, None] >= media.shape[1] - n_test, media * m, media),
+                  np.where(np.arange(media.shape[1])[None, :, None] >= media.shape[1] - n_test, 0.0, media)):
+            e = np.asarray(az.expected_outcome(new_data=DataTensors(media=backend.to_tensor(x.astype(media.dtype))),
+                                               aggregate_geos=True, aggregate_times=False, use_kpi=True))
+            out.append(e[..., -n_test:].sum(axis=-1))
+        return float((out[0] - out[1]).mean())
+    curves, checks = [], {}
+    for st in states:
+        n_ch = len(st['active'])
+        curve = np.array([clock.step(incremental, st['az'], st['test_times'], m, n_ch) for m in grid])      # (multiplier, channel)
+        for i in (0, len(grid) - 1):
+            j = clock.step(joint, st['az'], st['media'], st['n_test'], grid[i])
+            dev = abs(j - float(curve[i].sum())) / max(abs(j), 1e-12)
+            checks[f"{st['product']} m={grid[i]}"] = dev
+            if dev > JOINT_TOLERANCE:
+                raise ValueError(f"{st['product']}: the window-plan response at m = {grid[i]} differs from the rewritten-media "
+                                 f"expected outcome by {dev:.2e} (relative)")
+        curves += [{'product': st['product'], 'channel': ch, 'values': curve[:, ci].tolist()} for ci, ch in enumerate(st['active'])]
+        curves += [{'product': st['product'], 'channel': ch, 'values': [0.0] * len(grid)} for ch in st['dropped']]
+    return {'curves': curves, 'checks': {'joint_expected_outcome_rel_dev': checks}}
+
+
+def run(configuration: str, dataset: str, output: str) -> None:
+    settings = settings_for(configuration)
+    with recording(output, engine_version, settings) as out:
+        timer = out['_timer']
+        mode = configuration.split('/')[1]
+        obs = bundle.load_observed(dataset, MODES[mode])
+        if mode in ('national', 'geo') and obs.products != ['all']:
+            raise ValueError(f'{configuration} expects a single-product bundle, found {obs.products}')
+        import meridian   # noqa: F401 - the import is part of the iteration
+        from meridian.backend import config as mconfig
+        if str(mconfig.get_backend()).lower().split('.')[-1] != settings['backend']:
+            raise RuntimeError(f"Meridian backend is {mconfig.get_backend()}, the study freezes {settings['backend']}")
+        timer.mark('import')
+        fitted, cells, totals, states, models = [], [], [], [], {}
+        for product in obs.products:
+            f, c, t, st, d = _fit_one(obs, product, settings, timer)
+            fitted += f
+            cells += c
+            totals += t
+            states.append(st)
+            models[product] = d
+        out['fitted'], out['cells'], out['totals'] = fitted, cells, totals
+        divs = [m['divergences'] for m in models.values()]
+        out['diagnostics'] = {
+            'bayesian': True, 'models': models,
+            'rhat_max': max(m['rhat_max'] for m in models.values()) if all(m['rhat_max'] is not None for m in models.values()) else None,
+            'ess_bulk_min': min(m['ess_bulk_min'] for m in models.values()) if all(m['ess_bulk_min'] is not None for m in models.values()) else None,
+            'ess_tail_min': min(m['ess_tail_min'] for m in models.values()) if all(m['ess_tail_min'] is not None for m in models.values()) else None,
+            'divergences': sum(divs) if all(d is not None for d in divs) else None,
+            'finite': all(m['finite'] for m in models.values()),
+            'kept_draws_per_model': int(settings['chains']) * int(settings['keep']),
+        }
+        grid = settings['allocation_grid']
+        allocation_response(out, load(), grid, lambda clock: _response(states, grid, clock))
+        timer.mark('response')
+
+
+if __name__ == '__main__':
+    run(*parse_args())

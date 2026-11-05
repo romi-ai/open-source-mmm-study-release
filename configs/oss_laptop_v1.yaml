@@ -1,0 +1,132 @@
+# Open-source MMM laptop study, configuration oss_laptop_v1.
+# Protocol: docs/open_source_mmm_laptop_study_plan_2026-09-29.md (section numbers below refer to it).
+# Implementation decisions and their reasons: docs/oss_laptop_v1/decisions.md.
+#
+# Read only through osstudy/config.py. Selected explicitly: every osstudy process takes the path
+# from OSSTUDY_CONFIG (default: this file) and passes it to its children.
+#
+# Dataset key  = <family>-<profile>-<stage><nn>   e.g. pymclabs-reference-d01, google-geo16-e07
+# View         = geo-brand | national-brand | geo-product | national-product
+# Configuration = <platform>/<mode>               e.g. meridian/geo, robyn/per_product
+# Cell         = <family>/<profile>/<configuration> (one screening decision each, section 7)
+
+study:
+  version: oss_laptop_v1        # data/<version>/, truth/<version>/, results/<version>/
+  root_seed: 20260929           # every dataset seed derives from it (osstudy.config.dataset_seed)
+
+calendar:                       # section 4: 130 scored weeks after an unscored initialization period
+  start_date: "2023-01-01"      # first week (weeks are labelled by their first day, a Sunday)
+  init_weeks: 26                # generated, never scored; media history only reaches the engines
+  train_weeks: 104
+  test_weeks: 26
+
+stages:                         # section 5: dataset seeds per configuration cell
+  dev: 2                        # d01, d02: development screen; never in final accuracy tables
+  eval: 10                      # e01..e10: generated only after the freeze
+
+families:                       # section 3; generator settings live with each adapter
+  pymclabs: {label: "PyMC Labs mmm-data-generator (adapted)", adapter: osstudy.generators.pymclabs, env: gen-pymc}
+  google:   {label: "Google Meridian RF simulation notebook (adapted, impressions only)", adapter: osstudy.generators.google, env: gen-google}
+  meta:     {label: "Meta siMMMulator (adapted)", adapter: osstudy.generators.meta, env: driver}
+
+profiles:                       # section 4
+  reference: {geos: 8,  products: 1, media: 8}
+  geo16:     {geos: 16, products: 1, media: 8}
+  media16:   {geos: 8,  products: 1, media: 16}
+  product:   {geos: 8,  products: 3, media: 8, demand_correlation: 0.5}
+
+configurations:                 # section 5: what is fitted, on which view, of which profiles
+  meridian/national:     {view: national-brand,   profiles: [reference, geo16, media16]}
+  pymc/national:         {view: national-brand,   profiles: [reference, geo16, media16]}
+  robyn/national:        {view: national-brand,   profiles: [reference, geo16, media16]}
+  meridian/geo:          {view: geo-brand,        profiles: [reference, geo16, media16]}
+  pymc/geo:              {view: geo-brand,        profiles: [reference, geo16, media16]}
+  meridian/per_product:  {view: national-product, profiles: [product]}
+  pymc/product:          {view: national-product, profiles: [product]}
+  robyn/per_product:     {view: national-product, profiles: [product]}
+  meridian/per_product_geo: {view: geo-product,   profiles: [product]}
+
+unconfigured:                   # reported with their reason, never fitted (section 5)
+  robyn/geo: "Robyn fits one national series; no 16-model per-geography workaround is included, and a
+    national fit does not estimate local effects"
+  pymc/geo_product: "not configured: the internal study estimated 2 to 4 hours a fit for the 8-geography,
+    3-product PyMC-Marketing model; revisit only with a documented cheaper sampling setting"
+
+screen_order:                   # section 7: fixed balanced order of the development screen
+  profiles: [reference, media16, product, geo16]        # the evaluation priority order as well
+  families: [pymclabs, google, meta]                    # rotated by one for each successive profile
+
+execution:                      # section 7
+  budget_min: {frequent: 10, usable: 30}
+  timeout_min: 30               # per-fit deadline, identical for every platform
+  memory_stop_gib: 24           # process-tree resident memory
+  pressure_stop_s: 60           # sustained system memory pressure (warn or critical) for this long
+  allowance_h: {total: 72, development: 18, reserve_non_fitting: 6}
+  artifacts_gib: 50
+  forecast_factor: 1.5          # evaluation cost per admitted cell = 10 x 1.5 x the slower pilot
+  robyn_cores: 14               # declared before the screen; Meridian and PyMC run 4 chains in parallel
+
+acceptance:                     # section 6
+  bayesian: {rhat_max: 1.01, ess_bulk_min: 400, ess_tail_min: 400, divergences_max: 0}
+  robyn: {reconstruction_tolerance: 1.0e-6}
+
+scoring:
+  roi_min_spend_share: 0.005    # near-zero denominator rule: a channel under this share of the window's
+                                # total spend has no ROI error (its contribution error is still scored)
+  interval: 0.9                 # equal-tailed credible interval summarised for coverage and width
+
+engines:                        # candidates until the freeze (osstudy freeze records what was run)
+  meridian:
+    backend: jax
+    chains: 4
+    adapt: 2000
+    burnin: 500
+    keep: 1000
+    seed: 1
+    target_accept: 0.99
+    max_lag: 8
+    kpi_type: non_revenue
+  pymc:
+    chains: 4
+    tune: 2000
+    draws: 1000
+    seed: 1
+    target_accept: 0.99
+    nuts_sampler: nutpie
+    adstock_l_max: 8
+    yearly_seasonality: 2
+    media_params: shared_shape
+  robyn:
+    trials: 5
+    iterations: 2000
+    adstock: geometric
+    seed: 1
+    ts_validation: false
+    prophet_vars: [trend, season]
+
+repair:                         # section 7: the one documented repaired configuration (decisions.md D10).
+                                # Tried once, after the screen, on every cell it rejected as unconverged;
+                                # same datasets, acceptance rules and deadline. A cell admitted on it is
+                                # evaluated at these settings.
+  settings:
+    meridian: {keep: 2000}      # kept draws per chain, 1000 -> 2000
+    pymc: {draws: 2000}         # kept draws per chain, 1000 -> 2000
+
+allocation:                     # section 8, revised 2026-10-01: budget-allocation accuracy (osstudy/allocation.py, decisions.md D11)
+  window: test                  # the plan reallocates the 26 held-out weeks' media and spend
+  bounds: [0.5, 1.5]            # each channel's multiplier of its window media and spend; total window spend unchanged
+  model_grid: [0.5, 1.5, 0.05]  # multipliers at which every adapter exports its window-plan response (21 points)
+  budget_units: 4000            # plans give each channel whole units of 1/4000 of the product's window budget
+  oracle_refine_tol_pct: 0.01   # preregistered: a product whose oracle gains more than this with twice the units is flagged
+  capture_min_gain_pct: 1.0     # near-zero rule: gain capture only where the achievable gain is >= 1% of R(1)
+  forecast_overhead_min:        # minutes the allocation step adds to a fit, measured on the D11 development fits at the
+                                # base settings on the largest profile of each configuration, rounded up (attempts in decisions.md D11)
+    meridian/national: 0.02
+    meridian/geo: 0.04
+    meridian/per_product: 0.04
+    meridian/per_product_geo: 0.07
+    pymc/national: 0.16
+    pymc/geo: 0.31
+    pymc/product: 0.25
+    robyn/national: 0.01
+    robyn/per_product: 0.01

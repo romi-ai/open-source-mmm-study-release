@@ -1,0 +1,27 @@
+{
+ "pinned_commits": {
+  "mmm-param-recovery": "1f84d931487486b182cad84bca246e9716922c7c",
+  "meridian": "9969470a4f80473196b91fb3334d6ab747618f6d",
+  "siMMMulator": "da44d9afdbf3012078deba7a98f4d2999dcccf93"
+ },
+ "patches": [
+  "mmm-param-recovery-0001-independent-series-seeds.patch",
+  "siMMMulator-0001-drop-redundant-row-loops.patch",
+  "siMMMulator-0002-per-channel-saturation.patch"
+ ],
+ "patch_sha256": {
+  "mmm-param-recovery-0001-independent-series-seeds.patch": "a9e7a84088b4a47990be7b740c6e6486760d8965922618e11e789cf054b17701",
+  "siMMMulator-0001-drop-redundant-row-loops.patch": "1b9484242c943fd8a63a682c467e047d191605aa6cd2a09a104dd2bc3c2d6b22",
+  "siMMMulator-0002-per-channel-saturation.patch": "562eadf2d656fefe790fc2aa3f0e6a2d897ef8dce8d49ef07f510a70ec13052a"
+ },
+ "machine": {
+  "cpu": "Apple M5 Pro",
+  "model": "Mac17,9",
+  "physical_cores": 15,
+  "logical_cores": 15,
+  "memory_bytes": 51539607552,
+  "os": "macOS-26.6.2-arm64-arm-64bit"
+ },
+ "power": "ac",
+ "recorded_at": "2026-10-02T13:01:51+00:00"
+}

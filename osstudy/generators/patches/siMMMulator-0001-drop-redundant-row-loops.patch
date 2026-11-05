@@ -1,0 +1,44 @@
+diff --git a/R/step_3_generate_media.R b/R/step_3_generate_media.R
+index f6e4c04..848cab5 100644
+--- a/R/step_3_generate_media.R
++++ b/R/step_3_generate_media.R
+@@ -107,7 +107,7 @@ step_3_generate_media <- function(my_variables = my_variables,
+   if (length(channels_impressions) == 0){ # do not execute if no impressions channels were provided
+     df_ads_step3_intermediate <- df_ads_step3_intermediate
+   } else {
+-    for (p in 1:nrow(df_ads_step3_intermediate)){
++    for (p in 1){ # oss_laptop_v1 patch 0001: was 1:nrow(.); every pass repeats the same column assignments
+       for (j in 1:length(channels_impressions)) {
+         for (n in 1:frequency_of_campaigns) {
+           df_ads_step3_intermediate <- df_ads_step3_intermediate %>% mutate(
+@@ -124,7 +124,7 @@ step_3_generate_media <- function(my_variables = my_variables,
+   if (length(channels_clicks) == 0){ # do not execute if no clicks channel was provided
+     df_ads_step3_intermediate <- df_ads_step3_intermediate
+   } else {
+-    for (p in 1:nrow(df_ads_step3_intermediate)){
++    for (p in 1){ # oss_laptop_v1 patch 0001: was 1:nrow(.); every pass repeats the same column assignments
+       for (j in 1:length(channels_clicks)) {
+         for (n in 1:frequency_of_campaigns) {
+           df_ads_step3_intermediate <- df_ads_step3_intermediate %>% mutate(
+@@ -138,7 +138,7 @@ step_3_generate_media <- function(my_variables = my_variables,
+   }
+ 
+   # spread out spend uniformly over length of campaign
+-  for (p in 1:nrow(df_ads_step3_intermediate)){
++  for (p in 1){ # oss_laptop_v1 patch 0001: was 1:nrow(.); every pass repeats the same column assignments
+     for (j in 1:length(channels)) {
+       for (n in 1:frequency_of_campaigns) {
+         df_ads_step3_intermediate <- df_ads_step3_intermediate %>% mutate(
+diff --git a/R/step_4_generate_cvr.R b/R/step_4_generate_cvr.R
+index 1066c2e..1de00d6 100644
+--- a/R/step_4_generate_cvr.R
++++ b/R/step_4_generate_cvr.R
+@@ -67,7 +67,7 @@ step_4_generate_cvr <- function(
+   df_ads_step4_intermediate <- cbind(df_ads_step3, true_cvr, noisy_cvr)
+ 
+   # cvr remains same each day of campaign
+-  for (p in 1:nrow(df_ads_step4_intermediate)){
++  for (p in 1){ # oss_laptop_v1 patch 0001: was 1:nrow(.); every pass repeats the same column assignments
+     for (j in 1:length(channels)) {
+       for (n in 1:frequency_of_campaigns) {
+         df_ads_step4_intermediate <- df_ads_step4_intermediate %>% mutate(
