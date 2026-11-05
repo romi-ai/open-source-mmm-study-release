@@ -7,3 +7,9 @@ third_party/
 build/
 dist/
 .DS_Store
+.env
+.env.*
+!.env.example
+/data/
+/truth/
+/results/

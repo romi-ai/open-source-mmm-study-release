@@ -56,6 +56,7 @@ From this directory, create a Python 3.12 driver environment, install the study 
 ```sh
 python3.12 -m venv .venv-oss
 .venv-oss/bin/python -m pip install -r envs/oss_laptop_v1/driver.lock.txt
+.venv-oss/bin/python -m pip install 'pillow==13.0.0' 'setuptools==84.1.0'   # security updates, see below
 .venv-oss/bin/python -m pip install -e '.[test]'
 A=/path/to/artifacts                        # absolute path of the unpacked archives
 export OSSTUDY_DATA="$A/data" OSSTUDY_TRUTH="$A/truth" OSSTUDY_RESULTS="$A/results"
@@ -90,6 +91,29 @@ Install the R packages at the versions recorded in r.lock.txt, then run scripts/
 To regenerate the datasets, point `OSSTUDY_DATA` and `OSSTUDY_TRUTH` at empty directories and `OSSTUDY_RESULTS` at a writable copy of the archived results (generation checks the freeze record and adds its time to the ledger), then run `python -m osstudy generate --stage dev` and `python -m osstudy generate --stage eval`. On 2026-10-29, a fresh installation from these locks on macOS on Apple silicon, with msm 1.9, regenerated all 144 datasets: every data and truth file matched the archive byte for byte, apart from the time recorded in each `audit.json` (`audited_at`). The released generator has since changed one file: for the 48 PyMC Labs datasets, `params.json` now records each control's realized effect per unit by geography beside the preset value the archived files carry (decision D33); checked on one dataset (`pymclabs-reference-e01`), whose `panel.csv` and `contributions.csv` remained byte-identical.
 
 The frozen evaluation must not be overwritten; use separate output roots for reruns and keep a copy of the frozen roster and configuration. `evaluate` refuses to dispatch unless the configuration's fingerprint, the settings every adapter reports it would run with (which an inherited `OSSTUDY_*` variable such as `OSSTUDY_QUICK` changes), the engine versions and the adapter code all match the freeze record; `fit --set` without `--development` still stores its result as the fit's primary result, so use it only on a separate results root. Each fit record keeps its configuration and adapter fingerprints, engine version and settings, and `osstudy.freeze.verify_fits` checks every archived record against the freeze: all 310 archived evaluation fits match it (the test suite runs this check whenever the frozen results are present). All tests marked slow need the corresponding fitting or generator environments and R libraries. The default test command runs the tests that use the driver environment.
+
+## Security updates to the locked environments
+
+The locks in envs/oss_laptop_v1/ record the package versions the study ran with on 2 October 2026 and are kept unchanged. Four of those versions have since received security advisories:
+
+| Package | Locked | Fixed in | Environments | Advisory |
+| --- | --- | --- | --- | --- |
+| Pillow | 12.3.0 | 13.0.0 | all five Python environments | [GHSA-5x8w-8jj5-q52h](https://github.com/advisories/GHSA-5x8w-8jj5-q52h) (critical) |
+| certifi | 2026.7.22 | 2026.10.18 | `.venv-oss-meridian`, `.venv-oss-gen-google` | [GHSA-6q48-6c7w-9gw2](https://github.com/advisories/GHSA-6q48-6c7w-9gw2) (critical) |
+| filelock | 4.0.8 | 4.2.1 | `.venv-oss-pymc`, `.venv-oss-gen-pymc` | [GHSA-69hj-f68j-2879](https://github.com/advisories/GHSA-69hj-f68j-2879) (medium) |
+| setuptools | 84.0.0 | 84.1.0 | all five Python environments | [GHSA-xmj3-9gf7-h52w](https://github.com/advisories/GHSA-xmj3-9gf7-h52w) (low, Windows only) |
+
+After creating an environment from its lock, upgrade the affected packages:
+
+```sh
+.venv-oss/bin/python -m pip install 'pillow==13.0.0' 'setuptools==84.1.0'
+.venv-oss-meridian/bin/python -m pip install 'pillow==13.0.0' 'certifi==2026.10.18' 'setuptools==84.1.0'
+.venv-oss-gen-google/bin/python -m pip install 'pillow==13.0.0' 'certifi==2026.10.18' 'setuptools==84.1.0'
+.venv-oss-pymc/bin/python -m pip install 'pillow==13.0.0' 'filelock==4.2.1' 'setuptools==84.1.0'
+.venv-oss-gen-pymc/bin/python -m pip install 'pillow==13.0.0' 'filelock==4.2.1' 'setuptools==84.1.0'
+```
+
+The study's results were produced with the locked versions, and no fit was rerun with the upgraded ones. None of the four packages does the study's numerical work: they handle image files, supply the TLS trust store, lock PyTensor's compile directory and package Python code. The upgrades were checked on 5 November 2026 on macOS on Apple silicon. Every environment, installed from its lock and then upgraded, reports no dependency conflicts. The upgraded driver environment passes the default test command. Each of the other four imports its modelling packages and completes a short run: a small PyMC model sampled with the study's PyTensor setting, or a TensorFlow operation with Meridian imported. Advisories published after that date are not covered, and the R packages were not scanned.
 
 ## Known limitations of the released code
 
