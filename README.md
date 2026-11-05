@@ -1,6 +1,6 @@
 # Open-source MMM study
 
-Code, protocol and paper for *Open-source marketing mix models on each other's data: a pre-specified comparison of Meridian, PyMC-Marketing and Robyn* (Daren Brush, November 2026). The study compares Meridian, PyMC-Marketing and Robyn on synthetic data from Google, PyMC Labs and Meta generators. The manuscript is `paper/open-source-mmm-study.pdf` and the protocol is `docs/open_source_mmm_laptop_study_plan_2026-09-29.md`. The synthetic datasets, ground truth and results are archived separately at https://doi.org/10.5281/zenodo.23817380.
+Code, protocol and paper for *Open-source marketing mix models on each other's data: a pre-specified comparison of Meridian, PyMC-Marketing and Robyn* (Daren Brush, November 2026). The study compares Meridian, PyMC-Marketing and Robyn on synthetic data from Google, PyMC Labs and Meta generators. The manuscript is `paper/open-source-mmm-study.pdf` and the protocol is `docs/open_source_mmm_study_plan_2026-09-29.md`. The synthetic datasets, ground truth and results are archived separately at https://doi.org/10.5281/zenodo.23817380.
 
 ## Contents
 

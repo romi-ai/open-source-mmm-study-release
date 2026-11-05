@@ -4,6 +4,9 @@
 # listed in config.AMENDABLE may appear here, so nothing in this file can change how a fit runs.
 # The frozen configuration, configs/oss_laptop_v1.yaml, stays byte-identical to the one freeze.json
 # records, and `evaluate` keeps running against it.
+# Its header therefore still names the protocol by an earlier file name,
+# docs/open_source_mmm_laptop_study_plan_2026-09-29.md; the protocol is now
+# docs/open_source_mmm_study_plan_2026-09-29.md, with unchanged content.
 
 allocation:
   oracle_units: 64000           # D14: the numerical oracle's resolution (a multiple of budget_units, so every

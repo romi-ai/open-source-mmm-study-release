@@ -316,7 +316,7 @@ def build(study: Study, df: pd.DataFrame | None = None) -> list:
     fz = study.results_dir / 'freeze.json'
     frozen = json.loads(fz.read_text()) if fz.exists() else None
     md = [f'# Open-source MMM on a laptop: results of {study.version}\n',
-          f'Generated {results.now()} from the raw fit results. Protocol: docs/open_source_mmm_laptop_study_plan_2026-09-29.md; '
+          f'Generated {results.now()} from the raw fit results. Protocol: docs/open_source_mmm_study_plan_2026-09-29.md; '
           f'implementation decisions: docs/{study.version}/decisions.md.\n',
           '## Scope and budget\n',
           f'- Frozen primary evaluation. Machine time used: {used["total"]:.1f} h of the {al["total"]} h allowance (development fits {used["development"]:.1f} h of '
