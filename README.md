@@ -129,7 +129,7 @@ The study's internal working notes (its decision log and interim findings), cons
 
 ## Redactions
 
-Personal paths are replaced with placeholders, and the identities of unrelated external processes in the runtime-exclusion records are generalized. Scientific outputs and numerical JSON fields are unchanged. The deposit's `release-manifest.json` records the source and original hash of every file in this repository and in the archives.
+Personal paths are replaced with placeholders, and the identities of unrelated external processes in the runtime-exclusion records are generalized. Scientific outputs and numerical JSON fields are unchanged. The deposit's `release-manifest.json` records the source and original hash of every file in the archives and of every file in this repository except `README.md`, `.gitignore` and `licenses/README.md`, which were written for the release and have no source file.
 
 ## Licenses
 
