@@ -87,11 +87,13 @@ def settings_for(configuration: str) -> dict:
     return s
 
 
-def _media_transforms(settings, dims):
+def _media_transforms(settings, dims, beta_sigma=None):
     from pymc_marketing.mmm import GeometricAdstock, LogisticSaturation
     from pymc_extras.prior import Prior
     l_max = int(settings['adstock_l_max'])
     adstock, saturation = GeometricAdstock(l_max=l_max), LogisticSaturation()
+    if beta_sigma is not None:      # second revision (decisions.md D44): the documented spend-share prior, national model only
+        return adstock, LogisticSaturation(priors={'beta': Prior('HalfNormal', sigma=np.asarray(beta_sigma, float), dims='channel')})
     mode = settings['media_params']
     if not dims or mode in ('per_cell', 'not applicable'):
         return adstock, saturation
@@ -128,6 +130,35 @@ def _rel_dev(a, b) -> float:
     return float(np.max(np.abs(a - b)) / max(np.max(np.abs(b)), 1e-12))
 
 
+def _prior_predictive(mmm, X_train, y_train, n: int, seed: int) -> dict:
+    """Revision (decisions.md D38): draws from the prior of the total media share of the training
+    window: the sum over channels (and cells) of the channel contributions, which the adapter's
+    removal check equates with the scored removal contributions, over the observed KPI."""
+    mmm.sample_prior_predictive(X_train, y_train, samples=n, random_seed=seed, extend_idata=True, combined=False)
+    scale = np.asarray(mmm.scalers['_target'])
+    if scale.size != 1:
+        raise RuntimeError('the target scale is not a single number; the KPI conversion below assumes one')
+    c = mmm.idata['prior']['channel_contribution'] * float(scale.max())
+    kpi = float(np.asarray(y_train, float).sum())
+    by_channel = (c.sum([d for d in c.dims if d not in ('chain', 'draw', 'channel')]) / kpi).stack(sample=('chain', 'draw')).transpose('sample', 'channel')
+    share = by_channel.sum('channel').values
+    q = lambda x: {'mean': float(np.mean(x)), 'median': float(np.median(x)), 'q05': float(np.quantile(x, 0.05)), 'q95': float(np.quantile(x, 0.95))}
+    return {'draws': int(share.size), 'train_kpi': kpi, 'total_media_share': q(share),
+            'channel_share': {str(ch): q(by_channel.sel(channel=ch).values) for ch in by_channel['channel'].values}}
+
+
+def _mcse_totals(draws: np.ndarray, channels: list) -> dict:
+    """Revision (decisions.md D38): Monte Carlo error of the posterior mean of each scored channel
+    total and of their sum. draws: (chain, draw, channel). The ESS is that of the mean: split
+    chains, not rank-normalised (ArviZ's mcse_mean); the error is sd / sqrt(ESS)."""
+    def one(x):
+        x = np.asarray(x, float)
+        ess, sd = _diag._ess(_diag._split(x)), float(x.std(ddof=1))
+        ok = bool(np.isfinite(ess) and ess > 0)
+        return {'mean': float(x.mean()), 'sd': sd, 'ess_mean': float(ess) if ok else None, 'mcse': sd / float(np.sqrt(ess)) if ok else None}
+    return {'channels': {ch: one(draws[:, :, i]) for i, ch in enumerate(channels)}, 'sum': one(draws.sum(axis=2))}
+
+
 def run(configuration: str, dataset: str, output: str) -> None:
     settings = settings_for(configuration)
     with recording(output, engine_version, settings) as out:
@@ -161,11 +192,26 @@ def run(configuration: str, dataset: str, output: str) -> None:
         X_full = _frame(full, dims, channels, controls, obs, first_week, control_stats, n_train)
         y_train = pd.Series(train['kpi'].to_numpy(float), name=TARGET)
 
-        adstock, saturation = _media_transforms(settings, dims)
+        beta_prior = None
+        if settings.get('beta_prior'):      # second revision (decisions.md D44)
+            if settings['beta_prior'] != 'spend_share' or dims:
+                raise ValueError("beta_prior must be 'spend_share', and only the national model takes it")
+            spend = np.array([float(train[obs.spend(c)].sum()) for c in channels])
+            if not (spend > 0).all():
+                raise ValueError('beta_prior spend_share needs positive training spend in every channel of the model')
+            share = spend / spend.sum()
+            beta_prior = {'kind': 'spend_share', 'distribution': 'HalfNormal', 'spend_share': dict(zip(channels, share.tolist())),
+                          'sigma': dict(zip(channels, (len(channels) * share).tolist()))}
+        adstock, saturation = _media_transforms(settings, dims, None if beta_prior is None else list(beta_prior['sigma'].values()))
         mmm = MMM(date_column=DATE, channel_columns=channels, control_columns=controls + [TREND], target_column=TARGET,
                   adstock=adstock, saturation=saturation, dims=dims or None,
                   yearly_seasonality=int(settings['yearly_seasonality']))
         timer.mark('data')
+        if settings.get('prior_predictive'):      # revision (decisions.md D38): prior draws of the scored quantity, no fit
+            out['prior_predictive'] = {'all': _prior_predictive(mmm, X_train, y_train, int(settings['prior_predictive']), int(settings['seed']))}
+            out['diagnostics'] = {'bayesian': True, 'prior_only': True, **({'beta_prior': beta_prior} if beta_prior else {})}
+            timer.mark('prior')
+            return
         fit_kwargs = dict(chains=int(settings['chains']), tune=int(settings['tune']), draws=int(settings['draws']),
                           random_seed=int(settings['seed']), progressbar=False, target_accept=float(settings['target_accept']),
                           nuts_sampler=settings['nuts_sampler'])
@@ -206,7 +252,7 @@ def run(configuration: str, dataset: str, output: str) -> None:
         cells_index = (train[cell_cols].drop_duplicates().astype(str).itertuples(index=False, name=None) if dims else [()])
         cells_index = sorted(cells_index)
         label = {'geo': lambda v: ('all', v), 'product': lambda v: (v, 'national')}
-        cells, totals, fitted_rows, decision = [], [], [], {}
+        cells, totals, fitted_rows, decision, mcse = [], [], [], {}, {}
         mu_mean = mu.mean('sample')
         for w, dates in (('train', train_dates), ('test', test_dates)):
             win = contrib.sel(date=dates).sum('date')                     # (sample, *dims, channel)
@@ -233,6 +279,9 @@ def run(configuration: str, dataset: str, output: str) -> None:
             else:
                 groups = {'all': win}
             for product, g in groups.items():
+                if settings.get('mcse_totals'):      # revision (decisions.md D38)
+                    v = g.transpose('sample', 'channel').values
+                    mcse.setdefault(w, {})[product] = _mcse_totals(v.reshape(int(post.sizes['chain']), int(post.sizes['draw']), v.shape[1]), channels)
                 mean = g.mean('sample').values
                 lo, hi = interval(g.values, level)
                 for ci, ch in enumerate(channels):
@@ -266,6 +315,8 @@ def run(configuration: str, dataset: str, output: str) -> None:
             'target_scale': scale, 'pytensor_cxx': pytensor.config.cxx or None,
             'check_insample_deviation': dev_carry, 'check_removal_channel': top, 'check_removal_deviation': dev_abl,
             'xla_flags': os.environ.get('XLA_FLAGS'),
+            **({'mcse_totals': mcse} if settings.get('mcse_totals') else {}),      # revision (decisions.md D38)
+            **({'beta_prior': beta_prior} if beta_prior else {}),                    # second revision (decisions.md D44)
         }
         timer.mark('diagnostics')
 

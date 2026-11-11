@@ -170,6 +170,10 @@ def _fit_one(obs, product, settings, timer):
     if settings.get('kpi_scaling') == 'training':
         scaling, spec_kw = _training_only_scaling(arrays, n_train, n_geos, n_times)      # S2 sensitivity (decisions.md D16)
     inp = _input_data(arrays, geos, times, media_times, active, controls)
+    if settings.get('media_prior'):      # revision (decisions.md D38): the prior's mean and sd of the total media share
+        if spec_kw:
+            raise ValueError('media_prior cannot be combined with training-only KPI scaling')
+        spec_kw, scaling['media_prior'] = _media_prior(inp, settings['media_prior'])
     holdout = np.array([False] * n_train + [True] * (n_times - n_train))
     if n_geos > 1:
         holdout = np.tile(holdout, (n_geos, 1))
@@ -182,6 +186,9 @@ def _fit_one(obs, product, settings, timer):
                 and np.isclose(scaling['achieved_sd'], scaling['training_sd'], rtol=1e-6)):
             raise RuntimeError(f'training-only KPI scaling not achieved: {scaling}')
     timer.mark('data')
+    if settings.get('prior_predictive'):      # revision (decisions.md D38): prior draws of the scored quantity, no fit
+        default = mmodel.Meridian(input_data=inp, model_spec=mspec.ModelSpec(max_lag=int(settings['max_lag']), knots=knots, holdout_id=holdout))
+        return _prior_predictive(mmm, default, manalyzer, times[:n_train], float(kpi[:, :n_train].sum()), active, settings, scaling)
     extra = {}
     if settings.get('target_accept') is not None:      # NUTS dual-averaging target; Meridian's own default when unset
         import immutabledict     # the JAX backend jit-compiles the sampler with this mapping as a static (hashable) argument
@@ -222,6 +229,7 @@ def _fit_one(obs, product, settings, timer):
     post = mmm.inference_data.posterior
     arrays_d = {name: np.asarray(post[name].transpose('chain', 'draw', ...).values) for name in post.data_vars}
     diag = _diag.summarize({**arrays_d, **decision})
+    mcse = {w: _mcse_totals(decision[f'contribution_{w}'], active) for w in windows} if settings.get('mcse_totals') else None
     stats = mmm.inference_data.sample_stats
     n_div = int(np.asarray(stats['diverging']).sum()) if 'diverging' in stats else None
     extra = {}
@@ -243,7 +251,58 @@ def _fit_one(obs, product, settings, timer):
         'media_history': settings.get('media_history', 'all weeks'), 'n_media_times': len(media_times), 'n_times': n_times,
         'population': 'bundle' if obs.has_population else 'equal',
         'posterior_variables': sorted(arrays_d),
+        **({'mcse_totals': mcse} if mcse is not None else {}),      # revision (decisions.md D38)
     }
+
+
+def _media_prior(inp, p: dict) -> tuple[dict, dict]:
+    """Revision (decisions.md D38): an explicit roi_m prior with the given mean and sd of the total
+    media share, built by Meridian's own function from the inputs Meridian passes to it
+    (model/context.py, prior_broadcast: the summed KPI of the input data and the spend per channel
+    over every geography and week). At Meridian's defaults (constants.P_MEAN, P_SD) the
+    distribution's parameters equal those of the default prior; nothing else changes."""
+    from meridian import constants
+    from meridian.model import prior_distribution as mprior
+    total = inp.get_total_spend()
+    spend = total if len(total.shape) == 1 else np.sum(total, axis=(0,)) if len(total.shape) == 2 else np.sum(total, axis=(0, 1))
+    dist = mprior._get_total_media_contribution_prior(np.sum(inp.kpi.values), spend, constants.ROI_M,
+                                                      p_mean=float(p['mean']), p_sd=float(p['sd']))
+    return ({'prior': mprior.PriorDistribution(roi_m=dist)},
+            {'mean': float(p['mean']), 'sd': float(p['sd']), 'roi_m_loc': float(np.asarray(dist.loc)), 'roi_m_scale': float(np.asarray(dist.scale))})
+
+
+def _roi_m_parameters(mmm) -> dict:
+    d = mmm.prior_broadcast.roi_m
+    d = getattr(d, 'distribution', d)
+    return {'distribution': type(d).__name__, 'loc': np.asarray(d.loc, float).ravel().tolist(), 'scale': np.asarray(d.scale, float).ravel().tolist()}
+
+
+def _prior_predictive(mmm, default, manalyzer, train_times, train_kpi, active, settings, scaling) -> dict:
+    """Revision (decisions.md D38): draws from the prior of the total media share of the training
+    window (the sum over channels of the scored removal contributions over the observed KPI), and
+    the roi_m parameters of this model beside those of the same model with Meridian's default prior."""
+    n = int(settings['prior_predictive'])
+    mmm.sample_prior(n_draws=n, seed=int(settings['seed']))
+    inc = np.asarray(manalyzer.Analyzer(mmm).incremental_outcome(use_posterior=False, use_kpi=True, selected_times=train_times,
+                                                                 aggregate_geos=True, aggregate_times=True))
+    by_channel = inc.reshape(-1, len(active)) / train_kpi
+    share = by_channel.sum(axis=1)
+    q = lambda x: {'mean': float(np.mean(x)), 'median': float(np.median(x)), 'q05': float(np.quantile(x, 0.05)), 'q95': float(np.quantile(x, 0.95))}
+    return {'draws': int(share.size), 'train_kpi': train_kpi, 'total_media_share': q(share),
+            'channel_share': {ch: q(by_channel[:, i]) for i, ch in enumerate(active)},
+            'roi_m': _roi_m_parameters(mmm), 'roi_m_default': _roi_m_parameters(default), 'media_prior': scaling.get('media_prior')}
+
+
+def _mcse_totals(draws: np.ndarray, channels: list) -> dict:
+    """Revision (decisions.md D38): Monte Carlo error of the posterior mean of each scored channel
+    total and of their sum. draws: (chain, draw, channel). The ESS is that of the mean: split
+    chains, not rank-normalised (ArviZ's mcse_mean); the error is sd / sqrt(ESS)."""
+    def one(x):
+        x = np.asarray(x, float)
+        ess, sd = _diag._ess(_diag._split(x)), float(x.std(ddof=1))
+        ok = bool(np.isfinite(ess) and ess > 0)
+        return {'mean': float(x.mean()), 'sd': sd, 'ess_mean': float(ess) if ok else None, 'mcse': sd / float(np.sqrt(ess)) if ok else None}
+    return {'channels': {ch: one(draws[:, :, i]) for i, ch in enumerate(channels)}, 'sum': one(draws.sum(axis=2))}
 
 
 def _training_only_scaling(arrays: dict, n_train: int, n_geos: int, n_times: int) -> tuple[dict, dict]:
@@ -325,6 +384,11 @@ def run(configuration: str, dataset: str, output: str) -> None:
             raise RuntimeError(f"Meridian backend is {mconfig.get_backend()}, the study freezes {settings['backend']}")
         timer.mark('import')
         fitted, cells, totals, states, models = [], [], [], [], {}
+        if settings.get('prior_predictive'):      # revision (decisions.md D38): no fit, no fit outputs
+            out['prior_predictive'] = {product: _fit_one(obs, product, settings, timer) for product in obs.products}
+            out['diagnostics'] = {'bayesian': True, 'prior_only': True}
+            timer.mark('prior')
+            return
         for product in obs.products:
             f, c, t, st, d = _fit_one(obs, product, settings, timer)
             fitted += f

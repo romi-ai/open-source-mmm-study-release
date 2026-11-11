@@ -1224,3 +1224,157 @@ def test_s6_saturation_prefers_the_samplers_own_statistic():
     assert s6.saturation({'tree_depth': np.array([[10, 9], [10, 3]])}) == ('tree_depth', 2)
     assert s6.saturation({'depth': np.array([[10, 9]])}) == ('depth', 1)
     assert s6.saturation({'diverging': np.array([[0, 0]])}) == (None, None)
+
+
+# ---------------------------------------------------------------- revision (decisions.md D37 to D39)
+
+def _revision(study, monkeypatch):
+    from osstudy import revision
+    monkeypatch.setattr(revision, 'FROZEN_RESULTS', study.results_dir.parent)      # the test study's tree plays the frozen one
+    monkeypatch.setattr(revision, 'load', lambda: study)
+    return revision
+
+
+def test_revision_cap_counts_revision_trees_only_and_reserves_a_full_deadline(study, monkeypatch):
+    """D37: the revision's 10 hours count every revision tree and nothing else, and no fit starts
+    unless its full 30-minute deadline still fits."""
+    revision = _revision(study, monkeypatch)
+    frozen = study.results_dir
+    results.append_jsonl(frozen / 'ledger.jsonl', {'kind': 'fit', 'seconds': 60 * 3600})
+    results.append_jsonl(frozen / 'sensitivity' / 's1' / study.version / 'ledger.jsonl', {'kind': 'sensitivity', 'seconds': 5 * 3600})
+    assert revision.budget_allows(study)[0] and revision.hours(study) == {}
+    results.append_jsonl(revision.tree_dir(study, 'seed2') / 'ledger.jsonl', {'kind': 'revision', 'seconds': 5.0 * 3600})
+    results.append_jsonl(revision.tree_dir(study, 'dev') / 'ledger.jsonl', {'kind': 'development', 'seconds': 4.5 * 3600})
+    assert revision.budget_allows(study)[0]                                          # 9.5 + 0.5 <= 10
+    results.append_jsonl(revision.tree_dir(study, 'prior_m40_s20') / 'ledger.jsonl', {'kind': 'revision', 'seconds': 360})
+    ok, why = revision.budget_allows(study)                                          # 9.6 + 0.5 > 10
+    assert not ok and '9.60 h' in why and np.isclose(sum(revision.hours(study).values()), 9.6)
+    from osstudy import sensitivity
+    monkeypatch.setattr(sensitivity, 'FROZEN_RESULTS', frozen.parent)
+    assert np.isclose(sensitivity._all_hours(study), 65.0)                           # the D16 check does not see the revision trees
+
+
+def _toy_engine(scale=1.0, **diag):
+    d = {'bayesian': True, 'rhat_max': 1.005, 'ess_bulk_min': 900, 'ess_tail_min': 800, 'divergences': 0, 'finite': True, **diag}
+    rows = [{'product': 'all', 'channel': ch, 'window': w, 'contribution': v * scale, 'lo': 0.0, 'hi': 2 * v}
+            for w in ('train', 'test') for ch, v in (('ch01', 10.0), ('ch02', 1000.0))]
+    return {'status': 'ok', 'totals': rows, 'cells': [{**r, 'geography': 'national'} for r in rows],
+            'fitted': [{'product': 'all', 'geography': 'national', 'window': 'train', 'date': '2024-01-01', 'fitted': 1.0}], 'diagnostics': d}
+
+
+def test_revision_runs_in_the_recorded_order_and_holds_the_variants_until_verified(study, monkeypatch):
+    """D38 and D39: the prior check, the baseline (datasets outside, cells inside), the prior-predictive
+    runs, the fitting seeds, then the variants; each fit carries its variant and its settings; the
+    variants do not run while a baseline fit fails to reproduce its frozen fit."""
+    import os
+    from osstudy import runner
+    revision = _revision(study, monkeypatch)
+    frozen, calls = study.results_dir, []
+    for cell_key, variant in revision.PRIOR_CELLS:
+        for k in range(1, 11):
+            fit = revision._prior_fit(cell_key, variant, k)
+            results.write_json(results.fit_path(study, fit), _result(study, fit, _toy_engine()))
+    state = {'baseline_scale': 1.0 + 1e-4}
+
+    def fake_run_fit(fit, s, kind='fit', extra_env=None, store=True, **kw):
+        name = Path(os.environ['OSSTUDY_RESULTS']).name
+        settings = json.loads((extra_env or {}).get('OSSTUDY_SET', '{}'))
+        calls.append((name, fit.key, settings))
+        if 'prior_predictive' in settings:
+            p = {'distribution': 'LogNormal', 'loc': [-0.26], 'scale': [1.0]}
+            engine = {'status': 'ok', 'prior_predictive': {'all': {'roi_m': p, 'roi_m_default': dict(p)}}, 'diagnostics': {'bayesian': True, 'prior_only': True}}
+        else:
+            engine = _toy_engine(scale=state['baseline_scale'] if name == 'prior_m40_s20' else 1.0)
+        res = _result(s, fit, engine)
+        results.ledger_add(s, kind, 1.0)
+        if store:
+            results.write_json(results.fit_path(s, fit), res)
+        return res
+    monkeypatch.setattr(runner, 'run_fit', fake_run_fit)
+    monkeypatch.setattr(runner, 'wait_for_quiet', lambda *a, **k: 0.0)
+    log = []
+    revision.run_all(log.append)
+    names = [c[0] for c in calls]
+    assert names[:3] == ['prior_check'] * 3 and names[3:33] == ['prior_m40_s20'] * 30
+    assert [c[1] for c in calls[3:6]] == ['meridian/national+repair@pymclabs-media16-e01', 'meridian/national+repair@google-media16-e01',
+                                          'meridian/national@meta-reference-e01']
+    assert calls[3][2] == {'media_prior': {'mean': 0.4, 'sd': 0.2}, 'mcse_totals': True}
+    assert names[33:69] == ['prior_predictive'] * 36 and all(c[2] == {'prior_predictive': 2000} for c in calls[33:69])
+    assert len({c[1] for c in calls[33:69]}) == 36 and all('-e01' in c[1] for c in calls[33:69])
+    seeds = calls[69:]
+    assert len(seeds) == 111 and [c[0] for c in seeds[:3]] == ['seed1'] * 3 and all('pymc/national@meta-reference' in c[1] for c in seeds[:3])
+    assert [c[0] for c in seeds[3:]] == [f'seed{s}' for s in (2, 3, 4, 5) for _ in range(27)]
+    assert seeds[3][1] == 'meridian/national@pymclabs-reference-e01' and seeds[3][2] == {'seed': 2, 'mcse_totals': True}
+    robyn = [c for c in seeds if c[1].startswith('robyn/')]
+    assert len(robyn) == 36 and all(set(c[2]) == {'seed'} for c in robyn)
+    assert sum('pymc/national+repair@google-reference' in c[1] for c in seeds) == 12       # the repaired cell runs as repaired
+    assert any('variants will not run' in m for m in log) and any('STOPPED' in m and 'prior_baseline_verification' in m for m in log)
+    check = json.loads((revision.root(study) / 'prior_baseline_verification.json').read_text())
+    assert not check['passed'] and np.isclose(check['largest_rel_dev'], 1e-4) and len(check['fits']) == 30
+    # the baseline reproduces the frozen fits: the variants run, datasets outside, settings next, cells inside
+    for p in (revision.tree_dir(study, 'prior_m40_s20') / 'fits').glob('**/*.json'):
+        p.unlink()
+    state['baseline_scale'], n = 1.0 + 1e-9, len(calls)
+    revision.run_all(log.append)
+    new = calls[n:]
+    assert [c[0] for c in new[:30]] == ['prior_m40_s20'] * 30 and len(new) == 30 + 120      # nothing stored is run again
+    variants = new[30:]
+    assert [c[0] for c in variants[:12]] == [f'prior_{s}' for s in ('m20_s20', 'm60_s20', 'm40_s10', 'm40_s40') for _ in range(3)]
+    assert all('-e01' in c[1] for c in variants[:12]) and all('-e10' in c[1] for c in variants[-12:])
+    assert variants[3][2] == {'media_prior': {'mean': 0.6, 'sd': 0.2}, 'mcse_totals': True}
+    assert json.loads((revision.root(study) / 'prior_baseline_verification.json').read_text())['passed']
+    assert not (frozen / 'attempts.jsonl').exists() and not (frozen / 'ledger.jsonl').exists()
+
+
+def test_revision_stops_at_the_cap(study, monkeypatch):
+    from osstudy import runner
+    revision = _revision(study, monkeypatch)
+    monkeypatch.setattr(runner, 'wait_for_quiet', lambda *a, **k: 0.0)
+    monkeypatch.setattr(runner, 'run_fit', lambda *a, **k: pytest.fail('a fit started beyond the cap'))
+    results.append_jsonl(revision.tree_dir(study, 'seed2') / 'ledger.jsonl', {'kind': 'revision', 'seconds': 9.6 * 3600})
+    log = []
+    assert revision.run_seeds(log.append) is False and 'budget-limited' in log[-1]
+
+
+def test_runner_merges_a_callers_overrides_over_the_variants(study, monkeypatch):
+    """D39: a fitting seed passed through OSSTUDY_SET reaches the adapter together with the repaired
+    configuration's settings; without a variant or a caller, nothing is set."""
+    from dataclasses import replace
+    from osstudy import runner
+    code = 'import json, os, sys; json.dump({"status": "ok", "set": json.loads(os.environ.get("OSSTUDY_SET", "null"))}, open(sys.argv[-1], "w"))'
+    fit, s, _, _ = _fit_runner(study, monkeypatch, code, timeout_min=5)
+    repair = s.repair_settings['pymc']
+    assert repair and 'seed' not in repair
+    res = runner.run_fit(replace(fit, variant='repair'), s, extra_env={'OSSTUDY_SET': json.dumps({'seed': 3})})
+    assert res['engine']['set'] == {**repair, 'seed': 3}
+    assert runner.run_fit(replace(fit, variant='repair'), s)['engine']['set'] == repair
+    assert runner.run_fit(fit, s, extra_env={'OSSTUDY_SET': json.dumps({'iterations': 10000})})['engine']['set'] == {'iterations': 10000}
+    assert runner.run_fit(fit, s)['engine']['set'] is None
+
+
+def test_mcse_of_the_scored_totals():
+    """D38: sd / sqrt(ESS of the mean) per channel and for the sum; independent draws give about
+    sd / sqrt(n), autocorrelated draws more, a constant none; both adapters carry the same function."""
+    from osstudy.engines import meridian, pymc
+    rng = np.random.default_rng(3)
+    x = rng.normal(loc=[5.0, 50.0], scale=[1.0, 4.0], size=(4, 1000, 2))
+    m = meridian._mcse_totals(x, ['a', 'b'])
+    assert m == pymc._mcse_totals(x, ['a', 'b'])
+    for ch, sd in (('a', 1.0), ('b', 4.0)):
+        assert abs(m['channels'][ch]['mcse'] / (sd / np.sqrt(4000)) - 1) < 0.15 and abs(m['channels'][ch]['sd'] / sd - 1) < 0.05
+    assert np.isclose(m['sum']['mean'], m['channels']['a']['mean'] + m['channels']['b']['mean'])
+    walk = np.cumsum(rng.normal(size=(4, 1000, 1)), axis=1) * 0.2 + rng.normal(size=(4, 1000, 1))
+    slow = meridian._mcse_totals(walk, ['a'])['channels']['a']
+    assert slow['ess_mean'] < 400 and slow['mcse'] > 3 * slow['sd'] / np.sqrt(4000)
+    const = meridian._mcse_totals(np.ones((4, 100, 1)), ['a'])['channels']['a']
+    assert const['mcse'] is None and const['ess_mean'] is None and const['mean'] == 1.0
+
+
+@pytest.mark.slow
+def test_mcse_matches_arviz():
+    code = ("import numpy as np, arviz as az; from osstudy.engines import meridian; rng = np.random.default_rng(0);"
+            "x = np.cumsum(rng.normal(size=(4, 600, 1)), axis=1) * 0.05 + rng.normal(size=(4, 600, 1));"
+            "a = az.mcse(x[:, :, 0], method='mean').item(); m = meridian._mcse_totals(x, ['c'])['channels']['c']['mcse'];"
+            "assert abs(a - m) / a < 1e-9, (a, m)")
+    proc = subprocess.run([str(ENVS['meridian']), '-c', code], cwd=ROOT, env=child_env(), capture_output=True, text=True)
+    assert proc.returncode == 0, proc.stderr[-800:]

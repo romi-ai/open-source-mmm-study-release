@@ -111,8 +111,11 @@ def sha256_files(*paths) -> str:
     return h.hexdigest()
 
 
-def adapter_hash(platform: str) -> str:
-    d = ROOT / 'osstudy'
+def adapter_hash(platform: str, package: Path | None = None) -> str:
+    """The fingerprint of a platform's adapter: its own code, the two modules the adapters share and
+    the code that reads the data. `package` points at another copy of those files (the frozen ones
+    in frozen_adapters/)."""
+    d = package or ROOT / 'osstudy'
     files = [d / 'engines' / f'{platform}.py', d / 'engines' / '_common.py', d / 'engines' / '_diag.py', d / 'bundle.py']
     if platform == 'robyn':
         files.append(d / 'engines' / 'robyn.R')

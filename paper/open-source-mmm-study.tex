@@ -17,6 +17,8 @@
 \usepackage{array}
 \usepackage{graphicx}
 \usepackage{adjustbox}
+\usepackage{pdflscape}
+\usepackage{afterpage}
 \usepackage[font=small,labelfont=bf]{caption}
 \usepackage[round,authoryear]{natbib}
 \usepackage{xcolor}
@@ -63,18 +65,24 @@ organizations, each platform on each generator's data. Two AI coding agents, Cla
 carried out the study under the author's direction.
 
 Across \nEvalAccepted{} fits that met the study's acceptance criteria, attribution accuracy depended
-strongly on the generator. On one CPU-only machine, most configurations fit in under ten minutes,
-but \nRejected{} of \nCells{} failed strict convergence checks. With a common budget optimizer,
-PyMC-Marketing's and Robyn's plans did worse than the existing allocation in 85 to 100\% of fits on
-Google's generator, depending on the configuration. The remaining findings are exploratory. Among
-national models, Meridian and PyMC-Marketing were each the most accurate, or nearly so, on their
-own authors' data; Robyn was not. On Meta's generator, where advertising drove about 9\% of
-sales and channel spending was highly correlated, no platform's attribution clearly beat estimating
-no media effect. PyMC-Marketing and Robyn predicted gains their plans did not deliver.
+strongly on the generator. In the pre-specified secondary analysis, with a common optimizer that
+could move each channel's spend by up to 50\%, PyMC-Marketing's and Robyn's plans on data adapted
+from Google's generator lost a median 1.7 to 3.1\% of media-driven sales (achievable gain: 1.9\%) and did worse than the
+existing allocation in 84 to 100\% of fits, depending on the configuration. The remaining findings
+are exploratory. Among national models, PyMC-Marketing was the most accurate on PyMC Labs data,
+and Meridian tended to be most accurate on Google data. On data adapted from Meta's generator, where
+advertising drove about 9\% of sales and channel spending was highly correlated, PyMC-Marketing and
+Robyn usually came closer to the total media effect than an estimate of zero, but credited about
+half of it to the wrong channels; Meridian over-stated the total about threefold. PyMC-Marketing
+and Robyn predicted gains their plans did not deliver.
 
-With at most ten datasets per configuration and platform-specific acceptance rules, the results
-describe the tested workflows, not a general ranking. They support multi-generator benchmarks and
-caution against treating predicted gains as evidence that the gains exist.
+The platforms ran at their documented settings, without tuning for accuracy or calibration against
+experiments. Of the \nCells{} configurations, \nRejected{} did not meet the strict convergence
+checks at the sampling settings tried, and only four of the nine national cells (17 datasets) had
+accepted fits from all three platforms. With at most ten datasets per configuration and
+platform-specific acceptance rules, the results describe the tested workflows, not a general
+ranking. They support multi-generator benchmarks and caution against treating predicted gains as
+evidence that the gains exist.
 \end{abstract}
 
 \section{Introduction}
@@ -111,18 +119,22 @@ The study's contributions are:
   the cost of that standard measured by a secondary analysis at a laxer, practitioner threshold;
 \item accuracy outcomes for attribution, forecasting, uncertainty and budget allocation, with the
   allocation scored exactly against a numerical oracle on the true response;
-\item six sensitivity analyses of the study's own design choices.
+\item sensitivity analyses of the study's own design choices (Section~\ref{sec:sensitivity}).
 \end{itemize}
 
 \paragraph{Main results.}
-All rejections of configuration cells were for non-convergence, and only \nCostly{} cells, just over
-the 10-minute limit, were too slow to admit (Section~\ref{sec:feasibility}). No platform recovered media effects well on every
+Of the \nCells{} configurations, \nRejected{} did not meet the strict convergence checks at the
+sampling settings tried, and \nCostly{} were too slow to admit (Section~\ref{sec:feasibility}). No platform recovered media effects well on every
 generator (Section~\ref{sec:accuracy}). The exploratory analysis (Section~\ref{sec:findings}),
 which was not pre-specified, found that held-out forecast accuracy was a weak guide to the most
-accurate attribution; that, among national models, the Bayesian platforms were most accurate on
-their own authors' generators; that large biases usually had consistent directions; and that two
+accurate attribution; that, among national models, the Bayesian platforms tended to be most
+accurate on their own authors' generators; that large biases usually had consistent directions; and that two
 platforms' own estimates of their reallocation gains exceeded what their plans delivered, so that on
-one generator most of their plans lost money.
+one generator most of their plans lost money. Analyses added after a referee review found that
+Meridian's estimate of the total media effect moved about half as far as the mean of its prior when
+that was changed, most reliably when it was raised, and that the Bayesian estimates changed little with the fitting seed in
+every cell except PyMC-Marketing's national model on Meta data, which did not converge
+(Sections~\ref{sec:seeds} and~\ref{sec:prior}).
 
 \paragraph{Disclosure.}
 The author consults through ROMI AI, LLC, which develops marketing mix modelling software with its
@@ -175,7 +187,9 @@ The closest prior work is PyMC Labs' benchmark of PyMC-Marketing against Meridia
 mmm-param-recovery generator used here was written \citep{sailynoja2025benchmark}. On synthetic
 datasets from one geography to fifty, it compared PyMC-Marketing 0.15.1 with Meridian 1.1.6 and
 reported that PyMC-Marketing drew 2 to 20 times more effective samples per second and recovered
-channel contributions with lower error. A follow-up with PyMC-Marketing 0.17.0 and Meridian 1.2.1
+channel contributions with lower error. Its tables report Meridian's sampling on the
+fifty-geography dataset as unsuccessful, so the comparison of the two covers one to eight
+geographies. A follow-up with PyMC-Marketing 0.17.0 and Meridian 1.2.1
 kept that ordering on small and mid-sized datasets, and found that Meridian's more flexible baseline
 fitted better in sample but attributed worse \citep{sailynoja2025baseline}; the PyMC-Marketing paper
 cites it as evidence of more accurate recovery \citep{dean2026pymcmarketing}. Both comparisons were
@@ -246,7 +260,7 @@ study was frozen on 2026-10-02. The freeze record, released with the results, fi
 settings, acceptance rules, the evaluation roster and the evaluation seeds, and the evaluation
 datasets were generated only after it. Appendix~\ref{app:deviations} lists the deviations from the protocol and
 every change after the freeze. Apart from reporting additions that followed a review of the scored
-results (Appendix~\ref{app:deviations}, item 12), no change to the frozen analysis was made after a
+results (Appendix~\ref{app:deviations}, items 12 and 28), no change to the frozen analysis was made after a
 model's accuracy had been seen; the oracle's resolution was raised after scoring, but on truth-side
 numbers alone (item 11). The sensitivity analyses and exploratory findings, chosen
 afterwards, are labelled as such.
@@ -258,8 +272,12 @@ preregistered: its dates rest on the study's own records, not on an independent 
 freeze record gives the freeze time, the private-repository commit, and SHA-256 fingerprints of
 the frozen configuration and of each platform's adapter code. The released configuration matches
 its fingerprint, and all 310 evaluation fits record configuration and adapter fingerprints
-matching the freeze record. These checks show that the study's records are consistent with one
-another; they do not independently establish when the freeze took place. The released protocol is
+matching the freeze record. An adapter's fingerprint covers its own code, the two modules the
+adapters share and the code that reads the data; it does not cover the code that runs the fits,
+scores them or computes the allocation. The adapter files as they stood at the freeze are released
+in a folder of their own, and a test recomputes the freeze record's three adapter fingerprints from
+them. These checks show that the study's records are consistent
+with one another; they do not independently establish when the freeze took place. The released protocol is
 an extract of the committed one, with material on separate studies removed.
 
 \paragraph{How the study was carried out.}
@@ -426,13 +444,13 @@ Effort & 4 chains in parallel; 2,000 adaptation, 500 burn-in, 1,000 kept (2,000 
   5 trials $\times$ 2,000 iterations; 14 cores; seed 1 \\
 Media model & Geometric adstock (max lag 8), Hill saturation & Geometric adstock (max lag 8), logistic saturation &
   Geometric adstock, Hill saturation, ridge regression \\
-Priors & Defaults; outcome declared non-revenue, so the ROI prior is set from Meridian's total-media-contribution default, independent of the currency scale &
+Priors & Defaults; outcome declared non-revenue, so the ROI prior is set from Meridian's total-media-contribution default (mean 40\% of the outcome, sd 20 points), independent of the currency scale &
   Package defaults & Hyperparameter ranges: $\alpha$ 0.5--3, $\gamma$ 0.3--1, $\theta$ 0--0.8 \\
 Calendar & Time effects with knots chosen by Meridian's automatic knot selection \citep{meridianknots} on the training weeks &
   Two yearly Fourier modes and a linear trend & Prophet trend and yearly season on the training weeks \\
 Geography & Meridian's hierarchical geo model; population where the generator has one &
-  Adstock and saturation shared across geographies, effect sizes per geography & Not configured \\
-Selection & -- & -- & Robyn's selected model, else the cluster representative with the lowest prediction error \\
+  Adstock and saturation shared across geographies, effect sizes per geography (not the package's default; Section~\ref{sec:fairness}) & Not configured \\
+Selection & -- & -- & The cluster representative with the lowest training prediction error (Section~\ref{sec:fairness}) \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -444,6 +462,17 @@ tried that avoided divergent transitions on every development fit was a target a
 with 2,000 warm-up iterations. Two PyMC-Marketing samplers, NumPyro and nutpie \citep{nutpie},
 were compared under a stated rule (more accepted development fits, ties to the faster). Each sampler had one accepted fit of three development fits, and nutpie was about three times faster.
 Model structure and priors were not varied in development.
+Robyn's search was repeated with a second optimizer seed on one development dataset. Both runs
+selected a model with the same training fit ($R^2$ 0.985), but not the same model: their
+decomposition distances, Robyn's second objective, were 0.37 and 0.31. The settings were kept;
+Section~\ref{sec:seeds} measures the dependence on the seed over five seeds.
+
+\paragraph{Inputs.}
+Each platform received the media variable of its generator: spend on PyMC Labs data, impressions
+on Google data, and impressions or clicks, by channel, on Meta data. Meridian and Robyn also
+received each channel's spend. PyMC-Marketing's model takes one variable per channel, so it
+received the media variable and no spend. The package does not scale control variables, so the
+adapter standardizes PyMC-Marketing's controls with their training mean and standard deviation.
 
 \subsection{Acceptance}
 \label{sec:acceptance}
@@ -473,8 +502,10 @@ fitting, prediction, diagnostics and the allocation step. The rules were:
 \end{itemize}
 
 \paragraph{Screen.}
-Each cell was piloted on two development datasets. A cell was admitted if both pilots were
-accepted and the mean iteration took at most 10 minutes. It was classed as costly between 10 and
+Each cell had up to two pilots, on two development datasets. A cell was admitted if both pilots
+were accepted and the mean iteration took at most 10 minutes. The screen stopped at a cell's first
+rejected pilot, so \screenOnePilot{} of the \screenBaseRejected{} Bayesian cells rejected at the
+base settings were rejected on one pilot. It was classed as costly between 10 and
 30 minutes, and costly cells are not evaluated in this laptop study. The protocol allows one
 documented repaired configuration during development. It was decided after 41 of the 57 cells had
 been screened, on diagnostics and run times alone: the kept draws were doubled. The repair was
@@ -497,16 +528,35 @@ A channel's true contribution is the outcome its entire media history adds, expo
 generator for every product, geography, week and channel; media enters additively in all three
 families. Over the training window:
 \begin{itemize}
-\item \emph{contribution error} is $100\sum_c |\hat C_c - C_c| / \sum_c C_c$;
-\item \emph{media bias} is the signed error of the total, $100(\sum_c \hat C_c - \sum_c C_c)/\sum_c C_c$;
+\item \emph{contribution error} is the sum of the channels' absolute errors,
+  $\sum_c |\hat C_c - C_c|$, as a percentage of the true media effect $\sum_c C_c$;
+\item \emph{media bias} is the signed error of the total, $\sum_c \hat C_c - \sum_c C_c$, as a
+  percentage of the true media effect;
+\item both are also given in \emph{points of sales}: the same numerators as a percentage of the
+  window's total outcome;
+\item \emph{misallocation} is half the sum over channels of the absolute difference between a
+  channel's estimated and true share of the media effect, in points. It is the share of the
+  estimated media effect that is credited to the wrong channels, whatever the total;
 \item \emph{ROI error} is the median absolute percentage error of channel ROI, over channels with
-  at least 0.5\% of spend;
+  at least 0.5\% of spend and a positive true contribution, and the \emph{ROI rank correlation} is the Spearman correlation between
+  estimated and true channel ROI;
 \item for the Bayesian platforms, \emph{coverage} is the share of channels whose true contribution
   lies in the 90\% equal-tailed credible interval, and \emph{width} is the interval's median width
-  as a percentage of the true contribution.
+  as a percentage of the true contribution;
+\item for geographic models, contribution error, ROI error and coverage are also computed over
+  every geography-and-channel cell.
 \end{itemize}
-An estimate of zero for every channel scores exactly 100\% contribution error, 100\% ROI error and
-$-$100\% media bias. That answer, ``media does nothing'', serves as a baseline below.
+
+The two denominators answer different questions. An estimate of zero for every channel scores
+exactly 100\% contribution error, 100\% ROI error and $-$100\% media bias on any generator. That
+answer, ``media does nothing'', serves as a baseline below, and only the percentage of the true
+media effect is comparable with it. But the same percentage is a different amount of sales on
+each generator: media is about 61\% of sales on PyMC Labs data, 41\% on Google's and 9\% on Meta's
+(Table~\ref{tab:generators}), so the zero estimate is wrong by 61, 41 and 9 points of sales. Points
+of sales are comparable across generators, and they are what a planner would misstate. The protocol
+allowed either denominator; the tables give both. Every platform's channel contributions are
+non-negative, so an estimate cannot under-state the total by more than 100\%, while nothing bounds
+an over-statement. That asymmetry comes from the estimates, not from the error measure.
 
 \paragraph{Forecast.}
 \emph{Test MAPE} is the mean absolute percentage error of the national outcome over the 26 held-out
@@ -531,22 +581,33 @@ better. With $R$ the true and $\hat R$ the model's held-out-window media revenue
   percentage of the oracle's revenue;
 \item the \emph{achievable}, \emph{realized} and \emph{model-estimated} gains are $R(m^*)-R(1)$,
   $R(\hat m)-R(1)$ and $\hat R(\hat m)-\hat R(1)$, all as a percentage of the true $R(1)$, the existing
-  plan's revenue.
+  plan's revenue;
+\item the \emph{gain captured} is the realized gain as a percentage of the achievable gain,
+  computed only where the achievable gain is at least 1\% of $R(1)$. It is negative for a plan
+  worse than the existing one;
+\item the \emph{split distance} is half the sum over channels of the absolute difference between
+  the model's and the oracle's spend, as a percentage of the budget: how much of the budget the two
+  plans place differently. It is descriptive.
 \end{itemize}
 Regret and gain have different references, so a plan can improve on the existing plan (positive
 realized gain) and still fall far short of the oracle (large regret). The model-estimated gain is
 divided by the true $R(1)$, not by the model's own estimate of it, so that all three gains share one
-denominator. For product configurations, allocation percentages are calculated per product and
+denominator. Table~\ref{tab:alloc} also gives it as a percentage of the model's own estimate, which
+is the figure a practitioner sees. For product configurations, allocation percentages are calculated per product and
 averaged with equal weights before summarizing across seeds. The platforms' own budget optimizers
 were not run, because their objectives, constraints and horizons differ
 (Appendix~\ref{app:optimizer}).
 
 \paragraph{Reporting.}
-Accuracy is summarized by medians over dataset seeds. Comparisons between configurations use the
-\emph{common accepted subset}: the seeds on which every member's fit was accepted. Paired
-differences carry 90\% bootstrap intervals over seeds. With at most ten seeds per cell, the study
-reports individual results and broad uncertainty, and makes no significance claims and no
-rankings. Table~\ref{tab:workflow} departs from the common-subset rule: it reports each selected
+Accuracy is summarized by medians over dataset seeds, with the minimum and maximum under each median
+in the main accuracy tables. Comparisons between configurations use the \emph{common accepted
+subset}: the seeds on which every member's fit was accepted. Paired differences are listed seed by
+seed. A summary that combines profiles (Tables~\ref{tab:bias}, \ref{tab:alloc}, \ref{tab:s5bounds}
+and~\ref{tab:planned}) weights the profiles equally: the statistic is computed within each profile
+and the profiles' values are averaged. With at most ten seeds per cell, the study reports
+individual results and broad uncertainty, and makes no significance claims and no rankings. The
+ranges, the seed-by-seed differences and the equal weights were added after a review of the paper
+(Appendix~\ref{app:deviations}). Table~\ref{tab:workflow} departs from the common-subset rule: it reports each selected
 configuration's medians over its own accepted fits. These descriptive summaries were retained
 after a review of the results (Appendix~\ref{app:deviations}); their differences also reflect which
 datasets each configuration had accepted. The common-subset medians and their denominators are in
@@ -587,7 +648,9 @@ parameters, or to multimodality.
 Of the \nEvalFits{} evaluation fits, \nEvalAccepted{} were accepted and \nEvalUnconverged{} were
 unconverged. There were no timeouts, memory stops or adapter errors. Robyn's own diagnostics
 reported its search as not converged in \nRobynNotConverged{} of its \nRobynFits{} evaluation fits
-(Section~\ref{sec:s4}).
+(Section~\ref{sec:s4}). Admission did not settle a cell's acceptance: in \admittedHalf{} of the
+\admittedBayes{} admitted Bayesian cells at most half of the ten evaluation fits were accepted, and
+Section~\ref{sec:seeds} shows that the verdict can change with the fitting seed alone.
 
 \paragraph{Consequences for the comparisons.}
 The strict standard leaves only four national cells with all three platforms accepted on at least
@@ -619,11 +682,16 @@ workload. Cores used is the median over cells of the CPU cores used during the f
 
 \paragraph{Same-input national comparison.}
 Table~\ref{tab:national} gives the four national cells with a common accepted subset, and
-Table~\ref{tab:paired} the paired differences per seed.
+Table~\ref{tab:paired} the paired differences per seed. They rest on \natSeedsStrict{} common
+seeds; Appendix Tables~\ref{tab:pracnat} and~\ref{tab:internat} give the same comparison under the
+two laxer convergence standards, on more seeds (Sections~\ref{sec:practitioner}
+and~\ref{sec:intermediate}).
 \begin{itemize}
 \item \emph{PyMC Labs data:} PyMC-Marketing had the lowest contribution error in every one of the
   six paired seeds of both the media16 and geo16 profiles, against Meridian and against Robyn.
-\item \emph{Google media16:} Meridian had the lowest error in all four paired seeds.
+\item \emph{Google media16:} Meridian had the lowest error in all four paired seeds. Its median
+  contribution error was \gmMeridianCommonErr\% on those four seeds and \gmMeridianAllErr\% over
+  its nine accepted fits (Table~\ref{tab:workflow}).
   PyMC-Marketing over-stated the total media effect by 184\%; its median channel-level coverage
   was 100\%, but its intervals for the total media effect excluded the truth in all four seeds
   (finding~3).
@@ -633,10 +701,12 @@ Table~\ref{tab:paired} the paired differences per seed.
 \centering
 \tablesize
 \caption{National comparison on the common accepted subset ($n$ seeds; Acc.: accepted of attempted
-fits). Medians: contribution error, media bias, ROI error and coverage of the 90\% interval in
-\%, for the training window; test MAPE in \%; allocation regret in \% of the oracle plan's revenue. Robyn's workflow here
-exports no intervals, so its coverage is not computed. Google Reference has a single common seed,
-so its row is descriptive only. \mapenote}
+fits). Each row gives the medians, with the minimum and maximum over the common seeds beneath.
+Contribution error and media bias are given as a percentage of the true media effect and in points
+of sales; Misalloc.\ is the misallocation in points; ROI error and coverage of the 90\% interval
+are in \%. All of these are for the training window. Test MAPE is in \%, and allocation regret in
+\% of the oracle plan's revenue. Robyn's workflow here exports no intervals, so its coverage is not
+computed. Google Reference has a single common seed, so its row is descriptive only. \mapenote}
 \label{tab:national}
 \begin{adjustbox}{max width=\textwidth}\input{generated/tab_national.tex}\end{adjustbox}
 \end{table}
@@ -644,11 +714,13 @@ so its row is descriptive only. \mapenote}
 \begin{table}[t]
 \centering
 \tablesize
-\caption{Paired differences per seed on the common accepted subset ($a - b$; median, 90\% bootstrap
-interval over seeds, and the number of seeds where $a$ is lower), for profiles with at least four
-common seeds. Meridian's test MAPE is not compared (Table~\ref{tab:national}).}
+\caption{Paired differences on the common accepted subset ($a - b$): the median, the difference in
+each common seed, and the number of seeds where $a$ is lower, for profiles with at least four
+common seeds. Contribution error is a percentage of the true media effect; within one dataset the
+difference in points of sales has the same sign. Meridian's test MAPE is not compared
+(Table~\ref{tab:national}).}
 \label{tab:paired}
-\input{generated/tab_paired.tex}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_paired.tex}\end{adjustbox}
 \end{table}
 
 \paragraph{Each platform's most granular admitted model.}
@@ -660,19 +732,90 @@ datasets each configuration had accepted, so it is kept apart from the same-inpu
   product-by-geography model 7.7\%, the lowest in the study. Refitting without the initialization
   weeks' media, which Meridian alone received, moved these errors by a median
   \sThreeGeoPlContribLo{} to \sThreeGeoPlContribHi{} points (Section~\ref{sec:s3}).
-\item \emph{Meta data:} no configuration was clearly better than estimating no media effect
-  (100\%): four had 84 to 95\% contribution error and three 107 to 297\%.
-  Section~\ref{sec:findings} examines Meta's results in detail.
+\item \emph{Meta data:} PyMC-Marketing's geographic model and Robyn's national model came closer
+  to the total media effect than an estimate of zero in \metaCloserBoth{} of their \metaFitsBoth{}
+  fits, but credited a median of \metaMisBothLo{} to \metaMisBothHi{} points of it to the wrong
+  channels. Meridian over-stated the total about threefold. Section~\ref{sec:findings} examines
+  Meta's results in detail.
 \end{itemize}
 
+\paragraph{The split across channels against spend shares.}
+A misallocation needs a reference point. Crediting the channels in proportion to their spend,
+with no model, misallocates \ssBasePymclabsLo{} to \ssBasePymclabsHi{} points on PyMC Labs data,
+\ssBaseGoogleLo{} to \ssBaseGoogleHi{} on Google data and \ssBaseMetaLo{} to \ssBaseMetaHi{} on
+Meta data (the median of each profile's ten evaluation datasets). Table~\ref{tab:workflow} gives
+this baseline for each profile, and Appendix Table~\ref{tab:spendshare} sets every national and
+geographic configuration beside it. It was added after a review
+(Appendix~\ref{app:deviations}, item 28).
+\begin{itemize}
+\item \emph{PyMC Labs data:} every configuration's split was closer to the truth than spend shares
+  in most of its fits: PyMC-Marketing's national model in all \ssPymclabsPymcNationalFits{},
+  Meridian's geographic model in all \ssPymclabsMeridianGeoFits{}, Robyn in
+  \ssPymclabsRobynNationalBeats{} of \ssPymclabsRobynNationalFits{} and Meridian's national model
+  in \ssPymclabsMeridianNationalBeats{} of \ssPymclabsMeridianNationalFits{}.
+\item \emph{Google data:} Meridian's national model split the effect about as well as spend shares
+  do (\ssGoogleMeridianNationalTruth{} points against \ssGoogleMeridianNationalBase{}; closer to
+  the truth in \ssGoogleMeridianNationalBeats{} of \ssGoogleMeridianNationalFits{} fits).
+  PyMC-Marketing's two models and Robyn were closer to the truth than spend shares in
+  \ssGoogleOtherBeats{} of their \ssGoogleOtherFits{} fits.
+\item \emph{Meta data:} averaged over the profiles, no configuration did better than spend
+  shares. Meridian's national model was closer to the truth in none of its
+  \ssMetaMeridianNationalFits{} accepted fits, all on one profile, PyMC-Marketing's geographic
+  model in \ssMetaPymcGeoBeats{} of \ssMetaPymcGeoFits{} and Robyn in \ssMetaRobynNationalBeats{}
+  of \ssMetaRobynNationalFits{}. On the reference profile alone Robyn's median was
+  \ssMetaRobynReferenceTruth{} points against \ssMetaRobynReferenceBase{}, and it was closer in
+  \ssMetaRobynReferenceBeats{} of \ssMetaRobynReferenceFits{} fits.
+\end{itemize}
+Meridian's national split stayed close to spend shares on Google and Meta data
+(\ssGoogleMeridianNationalSpend{} and \ssMetaMeridianNationalSpend{} points from them) and was
+far from them on PyMC Labs data (\ssPymclabsMeridianNationalSpend{} points). The truth is far from
+spend shares on both PyMC Labs and Meta data (\ssPymclabsMeridianNationalBase{} and
+\ssMetaMeridianNationalBase{} points), so that distance does not explain the difference. Its
+default prior gives every channel the same prior distribution of ROI, so
+before the data are seen it expects each channel's effect to be in proportion to its spend
+(Section~\ref{sec:fairness}). The study did not test how much of Meridian's split on Google and
+Meta data came from the data and how much from that prior.
+
+% Table 8 takes two landscape pages, set after the current page; its number is reserved here so that
+% the tables defined after it keep their order.
+\refstepcounter{table}\edef\workflowtablenumber{\thetable}%
+\afterpage{%
+\begin{landscape}
+\begin{table}[p]
+\renewcommand{\thetable}{\workflowtablenumber}\renewcommand{\theHtable}{workflow.1}\addtocounter{table}{-1}%
+\centering
+\tablesize
+\caption{Each platform's most granular admitted model, per generator and profile (strict standard):
+the reference and geo16 profiles. Columns and \textsuperscript{f} as in Table~\ref{tab:national};
+medians, minima and maxima over each configuration's accepted fits. Spend shares: the
+misallocation of crediting the channels in proportion to their spend, the median over the
+profile's ten evaluation datasets; the product profile, scored per product, has none.}
+\label{tab:workflow}
+\begin{adjustbox}{max width=\linewidth, max totalheight=0.82\textheight}\input{generated/tab_workflow_1.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[p]
+\renewcommand{\thetable}{\workflowtablenumber}\renewcommand{\theHtable}{workflow.2}\ContinuedFloat
+\centering
+\tablesize
+\caption{(continued) The media16 and product profiles.}
+\begin{adjustbox}{max width=\linewidth, max totalheight=0.82\textheight}\input{generated/tab_workflow_2.tex}\end{adjustbox}
+\end{table}
+\end{landscape}
+% Table 9 is set here, after the landscape pages, so that it does not appear before Table 8.
 \begin{table}[t]
 \centering
 \tablesize
-\caption{Each platform's most granular admitted model, per generator and profile (strict standard).
-Columns and \textsuperscript{f} as in Table~\ref{tab:national}; medians over each configuration's accepted fits.}
-\label{tab:workflow}
-\begin{adjustbox}{max width=\textwidth}\input{generated/tab_workflow.tex}\end{adjustbox}
-\end{table}
+\caption{Media bias and uncertainty by configuration and generator, over all accepted evaluation
+fits, with equal weight per profile: each statistic is computed within a profile and the profiles'
+values are averaged. Media bias is in \% of the true media effect: Mean is the mean of the profile
+medians, and By profile gives those medians for the reference / media16 / geo16 profiles (a product
+configuration has one profile). The other columns are the share of fits that under-state media,
+the median coverage of the nominal 90\% intervals (\%) and the median interval width (\% of the
+true contribution).}
+\label{tab:bias}
+\input{generated/tab_bias.tex}
+\end{table}}
 
 \subsection{Forecasts, bias and uncertainty}
 
@@ -689,21 +832,10 @@ configuration and generator. Section~\ref{sec:findings} discusses the patterns.
 
 \paragraph{Uncertainty.}
 Median coverage of the nominal 90\% intervals was below 90\% for 10 of the 11 Bayesian
-configuration--generator pairs (38 to 88\%). The exception, PyMC-Marketing's national model on
+configuration--generator pairs (34 to 88\%). The exception, PyMC-Marketing's national model on
 Google data, had a median coverage of 100\% with intervals more than six times as wide as the true
 contribution. Coverage is scored per channel: on the four media16 seeds examined under finding~3,
 the same fits' intervals for the total media effect excluded the truth.
-
-\begin{table}[t]
-\centering
-\tablesize
-\caption{Media bias and uncertainty by configuration and generator, over all accepted evaluation fits:
-median media bias (\% of the true media effect), share of fits that under-state media, median
-coverage of the nominal 90\% intervals (\%) and median interval width (\% of the true
-contribution).}
-\label{tab:bias}
-\input{generated/tab_bias.tex}
-\end{table}
 
 \subsection{Budget allocation}
 
@@ -714,13 +846,15 @@ data and \gainMeta\% on Meta data.
 \begin{itemize}
 \item \emph{PyMC Labs data:} all three platforms realized most of the achievable gain.
 \item \emph{Google data:} PyMC-Marketing's and Robyn's plans were worse than the existing plan in
-  85 to 100\% of fits, depending on the configuration. Meridian's small estimated gains were
+  84 to 100\% of fits, depending on the configuration. Meridian's small estimated gains were
   realized.
 \item \emph{Meta data:} the plans realized a median gain of \realizedMeta\% over the existing plan,
   and fell a median \regretMeta\% short of the oracle's. Robyn's plans realized a median gain of
-  8.9\%; Meridian's national and PyMC-Marketing's geographic plans were slightly worse than the
-  existing plan.
+  8.7\%. PyMC-Marketing's geographic plans realized 1.4\%, and half of them were worse than the
+  existing plan; Meridian's national plans lost 2.3\%.
 \end{itemize}
+These generator-level medians, like the rows of Table~\ref{tab:alloc}, weight the profiles equally
+(Section~\ref{sec:outcomes}).
 Regret against the expected response, with every random factor of the true response at its
 expectation, is nearly identical to regret against the realized response. The regret is therefore
 model error, not unforeseeable noise (Section~\ref{sec:sens-expected}).
@@ -728,9 +862,15 @@ model error, not unforeseeable noise (Section~\ref{sec:sens-expected}).
 \begin{table}[t]
 \centering
 \tablesize
-\caption{Budget allocation by generator and configuration (accepted fits, medians). Gains are \%
+\caption{Budget allocation by generator and configuration (accepted fits; medians within each
+profile, averaged over the profiles with equal weight; Profiles: the profiles with accepted
+fits). Gains are \%
 of the true held-out-window media revenue of the existing plan: Achievable, the oracle's; Estimated,
-what the model's own curves predict for its plan; Realized, the true gain of that plan. Regret is
+what the model's own curves predict for its plan; Realized, the true gain of that plan. Estimated,
+\% of model's own: the estimated gain as a percentage of the model's own estimate of the existing
+plan's media revenue, the denominator a practitioner has (Appendix~\ref{app:deviations}, item 28);
+for product configurations it is the ratio of the sums over products.
+Regret is
 \% of the oracle plan's revenue, against the realized (hindsight) and the expected response. Worse:
 share of fits whose plan is worse than the existing plan. Plans come from the study's common
 optimizer. Product configurations: percentages per product, averaged with equal weights.}
@@ -744,15 +884,46 @@ optimizer. Product configurations: percentages per product, averaged with equal 
 \caption{Model-estimated against realized reallocation gain per accepted fit, coloured by platform
 (configurations pooled). The dotted diagonal is the line of equality, where the realized gain equals
 the model's estimate; points below it delivered less than their model promised. The dashed line is
-the median achievable gain. On Google data, PyMC-Marketing's and Robyn's curves estimate gains of
+the achievable gain: the median within each profile, averaged over the profiles. On Google data, PyMC-Marketing's and Robyn's curves estimate gains of
 up to 39\% where a median of about 2\% is achievable, and most of their plans lose revenue.}
 \label{fig:gains}
 \end{figure}
 
+\subsection{Other outcomes named in the protocol}
+\label{sec:planned}
+
+The protocol names six further outcomes that the tables above do not show. Appendix
+Table~\ref{tab:planned} gives them by generator and configuration; they were added to the paper
+after reviews (Appendix~\ref{app:deviations}, items 20 and 28).
+\begin{itemize}
+\item \emph{ROI rank correlation.} The models ordered the channels by ROI best on PyMC Labs data
+  (0.56 to 0.97). On Google data the correlation was 0.37 and 0.67 for Meridian's two models and
+  $-$0.22 to 0.24 for PyMC-Marketing's and Robyn's. On Meta data it was near zero for every
+  configuration ($-$0.02 to 0.15).
+\item \emph{Gain captured.} On PyMC Labs data the plans captured 58 to 98\% of the achievable gain.
+  On Google data Meridian's plans captured 21 and 40\%, while PyMC-Marketing's and Robyn's plans
+  lost between three quarters and one and a half times the gain that was available. On Meta data
+  the plans captured between $-$6 and 23\%.
+\item \emph{Split distance.} The models' plans placed 2 to 11\% of the budget differently from the
+  oracle's on PyMC Labs data, 8 to 19\% on Google data and 20 to 28\% on Meta data.
+\item \emph{Recovery per geography.} Meridian's geographic models on PyMC Labs data had 10 and 12\%
+  contribution error over the geography-and-channel cells, close to their national totals' error.
+  PyMC-Marketing's geographic model had 53\% on Google data and 96\% on Meta data, where its ROI
+  error per geography was 290\%.
+\item \emph{Scale-normalized forecast error.} The held-out error of the national series, as a
+  root-mean-square error over the mean outcome, was \nrmsePymclabsLo{} to \nrmsePymclabsHi{}\% for
+  PyMC-Marketing's and Robyn's models on PyMC Labs data, \nrmseGoogleLo{} to \nrmseGoogleHi{}\% on
+  Google data and \nrmseMetaLo{} to \nrmseMetaHi{}\% on Meta data, close to their test MAPE.
+\item \emph{Forecast error per geography.} PyMC-Marketing's geographic model had a median held-out
+  MAPE per geography of \geoMapeGoogle{}\% on Google data and \geoMapeMeta{}\% on Meta data.
+  Meridian's held-out forecasts are left out of both, as they are of the test MAPE
+  (Section~\ref{sec:fairness}).
+\end{itemize}
+
 \section{Sensitivity analyses}
 \label{sec:sensitivity}
 
-Seven analyses were added after the frozen results had been seen. Each is labelled as a
+Seven analyses were added after the frozen results had been seen and before the referee review of the paper. Each is labelled as a
 sensitivity result, and none replaces the frozen results. Appendix~\ref{app:deviations} (items 13
 and 15) records what prompted each. They are:
 \begin{itemize}
@@ -772,11 +943,34 @@ and 15) records what prompted each. They are:
 \end{itemize}
 Their compute counted against the same allowance: the frozen and sensitivity analyses together
 recorded \hoursFitAll{} machine-hours, within the 66 hours that the 72-hour allowance leaves for
-fitting after its 6 reserved hours (S5 reran no fit). The exploratory refits behind findings~3
+fitting after its 6 reserved hours (S5 reran no fit).
+
+Four more analyses followed a referee review of the paper (Appendix~\ref{app:deviations}, items
+23 to 27):
+\begin{itemize}
+\item an intermediate convergence standard applied to the stored diagnostics
+  (Section~\ref{sec:intermediate});
+\item five fitting seeds for each platform's national model (Section~\ref{sec:seeds});
+\item the total media share that each Bayesian platform's prior implies, and Meridian refitted
+  under four other priors (Section~\ref{sec:prior});
+\item the Monte Carlo error of the scored totals (Section~\ref{sec:mcerror}).
+\end{itemize}
+The first reran no fit. The new fits of the others could not fit inside what was left of the
+allowance, so they ran outside it, on a separate ledger with its own limit of 10 machine-hours,
+fixed before any of them ran. They used \revHours{} machine-hours. The exploratory refits behind findings~3
 and~11 were not study fits and are outside the ledgers: about 5 minutes for finding~3 and about
 29 for finding~11, of which \diagSeconds{} were the reported run and 12 a superseded first run of
 the same variants on a dataset whose frozen geographic fit was unconverged. The 56 refits behind
 Appendix~\ref{app:deviations}, item 19, took about 170 minutes, also outside the ledgers.
+
+A second referee review, on 10 November 2026, led to one more analysis
+(Appendix~\ref{app:deviations}, item 29): PyMC-Marketing's national model under the prior scaled by
+spend share that its documentation describes, and its geographic model under the package's default
+pooling (Section~\ref{sec:pymcsens}). Its fits ran on the same separate ledger and used
+\revTwoHours{} machine-hours.
+
+In all, the study recorded about \computeAllHours{} machine-hours: \hoursFitAll{} inside the
+allowance, \revAllHours{} on the separate ledger and about 3.4 for the refits outside both.
 
 \subsection{Expected rather than realized response}
 \label{sec:sens-expected}
@@ -839,8 +1033,8 @@ The tenth cell, Meridian on
 Meta's reference data, moved far more: over its \sThreeMetaPaired{} paired seeds the median
 contribution error fell from \sThreeMetaContribFrozen{} to \sThreeMetaContribSThree\% and regret
 moved \sThreeMetaRegret{} points. Those seeds stayed above 100\% (\sThreeMetaSeedLo{} to
-\sThreeMetaSeedHi\% without the earlier media), so the finding that no configuration on Meta data
-beat estimating no media effect stands. Across all paired seeds the media bias fell in
+\sThreeMetaSeedHi\% without the earlier media), so Meridian's contribution error on Meta data
+stayed above that of an estimate of zero. Across all paired seeds the media bias fell in
 \sThreeBiasFellN{} of \sThreePaired{}: without the earlier media Meridian attributed somewhat
 less to media, by the cell medians above. Acceptance under the strict standard was
 \sThreeAccSThree{} fits against \sThreeAccFrozen{} in the frozen run. On PyMC Labs data, where
@@ -922,7 +1116,10 @@ plan in \sFiveWorseGoogleRobynBNine\% of fits and PyMC-Marketing's national and 
 the plans may move therefore matters: at the narrowest bounds the median plan gains a little
 rather than losing, and fewer plans lose. What the bounds do not change is that the estimated
 gains remain several times the achievable ones, so a model's own estimate stays a poor guide to
-the gain its plan will realize, and that between a quarter and a half of the plans still lose.
+the gain its plan will realize, and that about a quarter to a half of PyMC-Marketing's and Robyn's
+plans still lose. The pooled figures give each of Google's four profiles the same weight, and on
+the product profile only Meridian's per-product model, whose plans did not lose, was accepted; the
+figures by configuration are the ones to read for a platform.
 
 On PyMC Labs data the gains scale down with the bounds and the pattern of Table~\ref{tab:alloc}
 is unchanged. On Meta data, over the \sFiveFitsMetaCommonBFrozen{} fits present at every bound,
@@ -951,8 +1148,8 @@ arbitrariness; the frozen convention is kept.
 \centering
 \tablesize
 \caption{S5: the frozen allocation step on the saved curves at narrower per-channel bounds (accepted
-evaluation fits, configurations pooled, medians). The first row of each generator is the frozen
-analysis. Gains as in Table~\ref{tab:alloc}; Worse: share of fits whose plan is worse than the
+evaluation fits; configurations pooled within each profile, and the profiles' medians averaged with
+equal weight). The first row of each generator is the frozen analysis. Gains as in Table~\ref{tab:alloc}; Worse: share of fits whose plan is worse than the
 existing plan; Moved: share of the window budget the plan moves. The achievable gain and the oracle
 are recomputed at each bound.}
 \label{tab:s5bounds}
@@ -1016,18 +1213,440 @@ Results admitted only by this rule carry that caveat.
 \begin{table}[t]
 \centering
 \tablesize
-\caption{Geographic comparison under the \Rhat{}~$<$~1.2 standard (common accepted subset). Columns
-and \textsuperscript{f} as in Table~\ref{tab:national}.}
+\caption{Geographic comparison under the \Rhat{}~$<$~1.2 standard (common accepted subset). Columns,
+ranges and \textsuperscript{f} as in Table~\ref{tab:national}.}
 \label{tab:pracgeo}
 \begin{adjustbox}{max width=\textwidth}\input{generated/tab_prac_geo.tex}\end{adjustbox}
 \end{table}
+
+\subsection{An intermediate convergence standard}
+\label{sec:intermediate}
+
+The strict standard and the practitioner one are far apart, and a fit can miss the strict one
+narrowly (Section~\ref{sec:feasibility}). After a review of the paper, the stored diagnostics of
+all \interFits{} evaluation fits were judged once more by a standard between the two, fixed before
+any fit had been judged by it: \Rhat{} at most 1.05, bulk and tail ESS at least 100 and no divergent
+transitions, over the same monitored quantities as the strict rule. Nothing was refitted, and
+Robyn's rule is unchanged (Appendix~\ref{app:deviations}, item 23).
+
+This standard accepts \interAccepted{} fits, against \interStrict{} under the strict standard and
+\interPrac{} under the practitioner one, so \interAdded{} of the strict standard's rejections were
+narrow enough to pass it. The national comparison of all three platforms grows from
+\natCellsStrict{} cells with \natSeedsStrict{} common seeds to \natCellsInter{} cells with
+\natSeedsInter{} (Appendix Table~\ref{tab:internat}):
+\begin{itemize}
+\item \emph{PyMC Labs data:} PyMC-Marketing had the lowest contribution error in all
+  \interNatSeedsPymclabs{} common seeds of the three profiles.
+\item \emph{Google data:} Meridian had the lowest contribution error in
+  \interNatLowestGoogleMeridian{} of \interNatSeedsGoogle{} common seeds and Robyn in the other
+  \interNatLowestGoogleRobyn{}, four of them on the reference profile, where the two medians are
+  within one point. PyMC-Marketing had it in none.
+\item \emph{Meta data:} no cell has all three platforms. Neither screen admitted PyMC-Marketing's
+  national model there, so it has no evaluation fits to judge.
+\end{itemize}
+A geographic comparison between Meridian and PyMC-Marketing, empty under the strict standard, has
+\geoCellsInter{} cells and \geoSeedsInter{} common seeds (Appendix Table~\ref{tab:intergeo}).
+PyMC-Marketing's geographic model had the lower error in all \interGeoSeedsMeta{} Meta seeds and in
+\interGeoLowestGooglePymc{} of \interGeoSeedsGoogle{} Google seeds, and Meridian's in
+\interGeoLowestPymclabsMeridian{} of \interGeoSeedsPymclabs{} PyMC Labs seeds. The orderings
+reported at the strict standard therefore do not depend on where between 1.01 and 1.05 the line is
+drawn, and the comparisons at this standard rest on about three times as many seeds.
+
+\subsection{Fitting seeds}
+\label{sec:seeds}
+
+Every fit of the study used fitting seed 1. The results above therefore do not show how far an
+estimate moves when only the random seed of the sampler, or of Robyn's search, changes. After the
+review, each platform's national model was fitted with seeds 1 to 5 on the first three evaluation
+datasets of each generator's reference profile: nine cells and \seedFits{} fits, of which
+\seedNew{} were new (Appendix~\ref{app:deviations}, item 25). Each cell ran at the settings of its
+evaluation fits, or at the base settings if the screens had rejected it. Table~\ref{tab:seeds} sets
+the spread across the five seeds on one dataset beside the spread across the three datasets.
+
+\begin{table}[t]
+\centering
+\tablesize
+\caption{Five fitting seeds on three datasets, national models, reference profile. Accepted: fits
+accepted under the strict standard. Verdict varied: datasets on which some seeds were accepted and
+others were not. For each outcome, Mean is the mean over the 15 fits, Seeds is the range over the
+five seeds on one dataset (median of the three datasets), and Datasets is the range over the three
+datasets of their five-seed means. Fits are scored whatever their verdict.}
+\label{tab:seeds}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_seeds.tex}\end{adjustbox}
+\end{table}
+
+\begin{itemize}
+\item \emph{The Bayesian estimates barely moved with the seed in every cell except
+  PyMC-Marketing's national model on Meta data, which did not converge.} Across five
+  seeds on one dataset, Meridian's contribution error ranged over a median of
+  \seedMeridianWithinLo{} to \seedMeridianWithinHi{} points of sales, and PyMC-Marketing's over
+  \seedPymcWithinLo{} to \seedPymcWithinHi{} on PyMC Labs and Google data. Across datasets the
+  ranges were \seedMeridianBetweenLo{} to \seedMeridianBetweenHi{} and \seedPymcBetweenLo{} to
+  \seedPymcBetweenHi{} points. Only \seedMeridianAccepted{} of Meridian's \seedMeridianFits{} fits
+  here met the strict standard, so this holds for rejected fits as well as accepted ones.
+\item \emph{The strict verdict moved more than the estimate.} On \seedVaried{} of the
+  \seedDatasets{} datasets some seeds were accepted and others were not: all three datasets for
+  PyMC-Marketing on Google data and for Meridian on Meta data, and one for Meridian on PyMC Labs
+  data. On those datasets the contribution error differed across seeds by at most
+  \seedVariedMaxRange{} points of sales. Near the thresholds, then, whether a fit is accepted
+  depends partly on the seed, and a cell's count of accepted fits should be read with that in mind
+  (Section~\ref{sec:feasibility}).
+\item \emph{PyMC-Marketing's national model on Meta data did not converge at any seed.} Both
+  screens had rejected this cell. Its \Rhat{} ran from \seedStuckRhatLo{} to \seedStuckRhatHi{}
+  and its contribution error from \seedStuckErrLo{} to \seedStuckErrHi{} points of sales:
+  \seedStuckOver{} of the \seedStuckFits{} unconverged fits credited media with more than all of
+  sales. The model's default priors imply totals of that size or larger before any data
+  (Section~\ref{sec:prior}).
+\item \emph{Robyn's estimates depended on the seed more than the Bayesian ones.} All
+  \seedRobynFits{} of its fits were accepted, since its acceptance rule does not test convergence.
+  Its contribution error ranged over a median of \seedRobynWithinLo{} to \seedRobynWithinHi{}
+  points of sales across seeds, and its misallocation over \seedRobynMisLo{} to \seedRobynMisHi{}
+  points. On Meta data the seed mattered more than the dataset: on one dataset the misallocation
+  ran from \seedRobynMetaMisLo{} to \seedRobynMetaMisHi{} points. A single Robyn fit per dataset,
+  as in the frozen results, therefore hides a dependence on the seed that is largest in the split
+  across channels on Meta data.
+\end{itemize}
+For PyMC-Marketing, seed 1 is the frozen fit and seeds 2 to 5 ran through the revised adapter,
+whose refits do not reproduce stored draws exactly (Appendix~\ref{app:deviations}, item 19). Its
+spread across seeds can include that difference.
+
+\subsection{Priors on the total media effect}
+\label{sec:prior}
+
+Meridian's prior for an outcome declared as non-revenue is placed on the share of the outcome that
+all media drive together. Its default has a mean of 40\% and a standard deviation of 20 points
+\citep{meridianroiprior}. The first version of this paper did not state these values or test their
+influence. PyMC-Marketing's defaults put a prior on each channel's effect and none on the total.
+Robyn has no prior (Section~\ref{sec:fairness}).
+
+\paragraph{What the priors imply before the data.}
+For both Bayesian platforms' national and geographic models, on the first evaluation dataset of
+every generator and profile, \priorDraws{} draws were taken from the prior alone. For each draw the
+total media share was computed as the study scores it: the summed channel contributions over the
+training weeks, divided by observed sales (Table~\ref{tab:priorpred};
+Appendix~\ref{app:deviations}, item 24).
+
+\begin{table}[t]
+\centering
+\tablesize
+\caption{Total media share implied by each platform's prior, as a percentage of training-window
+sales: mean and, in parentheses, the 5\% and 95\% quantiles of \priorDraws{} prior draws on the
+first evaluation dataset. True: the true share of the same dataset.}
+\label{tab:priorpred}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_prior_predictive.tex}\end{adjustbox}
+\end{table}
+
+\begin{itemize}
+\item \emph{Meridian's prior is the same everywhere:} a mean of \priorMeridianMeanLo{} to
+  \priorMeridianMeanHi{}\% of sales, with 90\% of draws between \priorMeridianLow{} and
+  \priorMeridianHigh{}\%. That is close to the true share on Google data
+  (\trueShareGoogleLo{} to \trueShareGoogleHi{}\%), below it on PyMC Labs data
+  (\trueSharePymclabsLo{} to \trueSharePymclabsHi{}\%) and far above it on Meta data
+  (\trueShareMetaLo{} to \trueShareMetaHi{}\%).
+\item \emph{PyMC-Marketing's default priors imply a media effect of \priorPymcTimesLo{} to
+  \priorPymcTimesHi{} times sales.} Each channel has its own prior. Together these induce a prior
+  on the total that grows with the number of channels and is not calibrated to a plausible share
+  of sales. On PyMC Labs data the posterior moved far from it, and this model's estimates were the
+  most accurate there. How far it shaped the national fits on Meta data is unresolved, because
+  those fits did not converge (Section~\ref{sec:seeds}); under a prior that implies half the
+  total they did not converge either (Section~\ref{sec:pymcsens}).
+\end{itemize}
+
+\paragraph{Meridian's estimates under other priors.}
+Meridian's national model was refitted under five priors on the total media share, on one
+configuration per generator and all 10 of its evaluation datasets: the default prior (mean 40\%,
+standard deviation 20 points), means of 20\% and 60\% at the default standard deviation, and
+standard deviations of 10 and 40 points at the default mean. Nothing else changed. The
+\priorSensBaselineFits{} fits at the default prior ran through the same code as the others and
+reproduced the frozen fits exactly, with the same verdicts and identical scored totals. The other
+four priors are therefore compared with the frozen results themselves, dataset by dataset
+(Table~\ref{tab:priorsens}). Every fit is scored whatever its verdict, because the verdict itself
+changed with the prior.
+
+\begin{table}[t]
+\centering
+\tablesize
+\caption{Meridian's national model under five priors on the total media share, ten evaluation
+datasets per row. The first row of each block is the default prior, whose fits reproduce the
+frozen ones. True and Estimated share: the total media effect as a percentage of training-window
+sales (medians). Change: the median difference from the default prior on the same dataset, in
+points of sales, with the smallest and largest difference. Both accepted: the same median over
+the datasets on which the fits under both priors met the strict standard, with their number in
+parentheses. Bias, contribution error and
+misallocation as in Table~\ref{tab:national} (medians). Lower error than: the datasets on which
+Meridian's contribution error was below that of the other platform's national model on the same
+dataset; PyMC-Marketing's national model has no evaluation fit on Meta data. Fits are scored
+whatever their verdict; Accepted counts those that met the strict standard.}
+\label{tab:priorsens}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_prior_sensitivity.tex}\end{adjustbox}
+\end{table}
+
+\begin{itemize}
+\item \emph{The estimate moved about half as far as the prior mean, on every generator.} Lowering
+  the prior mean from 40\% to 20\% of sales lowered the estimated share by a median of
+  \priorSensDownLo{} to \priorSensDownHi{} points of sales across the three configurations.
+  Raising it to 60\% raised the estimate by \priorSensUpLo{} to \priorSensUpHi{} points. The
+  direction was the same on every PyMC Labs and Google dataset and on
+  \psMetaMeanLowSameDirection{} of the 10 Meta datasets.
+\item \emph{The upward shift rests on accepted fits; the downward one does not.} With the mean at
+  60\%, \priorSensMeanHighPairs{} of the \priorSensCellFits{} datasets had fits that met the strict
+  standard under both priors, and on those the estimate rose by a median of
+  \priorSensMeanHighPairsLo{} to \priorSensMeanHighPairsHi{} points. With the mean at 20\%, only
+  \priorSensMeanLowPairs{} did, and none on PyMC Labs or Meta data: most of these fits had divergent transitions, a median
+  of \priorSensMeanLowDivLo{} to \priorSensMeanLowDivHi{} per fit. Divergent transitions can bias
+  an estimate even when the other diagnostics pass. The size of the downward shift is therefore
+  less certain: it may include sampling error as well as the effect of the prior.
+\item \emph{PyMC Labs data (true share \psPymclabsTrue\%).} The default prior sits below the
+  truth, and Meridian estimated \psPymclabsDefaultShare\%. With the prior mean at 60\% it
+  estimated \psPymclabsMeanHighShare\%, and its contribution error fell from
+  \psPymclabsDefaultErr{} to \psPymclabsMeanHighErr{} points of sales. PyMC-Marketing's national
+  model still had the lower error on \psPymclabsMeanHighAbovePymc{} of the 10 datasets, and on at
+  least \psPymclabsAbovePymcMin{} under every prior tested.
+\item \emph{Google data (true share \psGoogleTrue\%).} The default prior is centred close to the
+  truth, which follows from the study's channel count: a four-channel version of the generator
+  gives a true share of about 26\% (Section~\ref{sec:generators}). Meridian nevertheless
+  estimated \psGoogleDefaultShare\%. A higher mean or a narrower prior raised
+  the estimate to \psGoogleMeanHighShare{} or \psGoogleNarrowShare\% and cut the contribution
+  error from \psGoogleDefaultErr{} to \psGoogleMeanHighErr{} or \psGoogleNarrowErr{} points of sales; a lower mean or
+  a wider prior made it worse. The under-statement on Google data therefore does not come from
+  where the prior is centred. Meridian's error stayed below PyMC-Marketing's on all 10 datasets
+  under every prior. Its lead over Robyn depended on the prior: it had the lower error on all 10
+  datasets at the default and on \psGoogleMeanLowBelowRobyn{} of the 10 with the mean at 20\%, where
+  only \psGoogleMeanLowAccepted{} of the Meridian fits met the strict standard.
+\item \emph{Meta data (true share \psMetaTrue\%).} The default prior sits far above the truth, and
+  Meridian estimated \psMetaDefaultShare\%, \psMetaDefaultTimes{} times the true share. With the
+  prior mean at 20\% it estimated \psMetaMeanLowShare\%, and at 60\%, \psMetaMeanHighShare\%. On
+  the \psMetaMeanHighPairs{} datasets with accepted fits under both the default and the higher
+  mean, the estimate rose by \psMetaMeanHighPairsLo{} to \psMetaMeanHighPairsHi{} points. No fit
+  with the mean at 20\% met the strict standard, so the lower estimates are less certain. Even
+  there, the contribution error was above that of an estimate of zero on
+  \psMetaMeanLowAboveZero{} of the 10 datasets. Meridian's estimate on Meta data thus moved with
+  its prior, and no prior tested brought it close to the truth.
+\item \emph{The split across channels moved less than the total.} The median misallocation stayed
+  between \psGoogleMisallocLo{} and \psGoogleMisallocHi{} points on Google data and between
+  \psMetaMisallocLo{} and \psMetaMisallocHi{} on Meta data. On PyMC Labs data it ranged from
+  \psPymclabsMisallocLo{} to \psPymclabsMisallocHi{} points.
+\item \emph{Acceptance changed with the prior.} At the default, \priorSensDefaultAccepted{} of the
+  \priorSensCellFits{} fits met the strict standard. With the mean at 20\% only
+  \priorSensMeanLowAccepted{} did, and with the standard deviation at 40 points,
+  \priorSensWideAccepted. Divergent transitions appeared in \priorSensMeanLowDivergent{} of the
+  \priorSensMeanLowRejected{} fits rejected at the first setting and in \priorSensWideDivergent{}
+  of the \priorSensWideRejected{} at the second. The mean of 60\% and the narrower prior were
+  accepted about as often as the default (\priorSensMeanHighAccepted{} and
+  \priorSensNarrowAccepted{} fits).
+\end{itemize}
+Three limits apply. First, under the lower mean and the wider prior most fits failed the strict
+convergence checks, so their differences from the default mix the effect of the prior with
+possible sampling error. The comparisons that rest on accepted fits are those with the higher
+mean and the narrower prior. Second, only one configuration per generator was tested. Third, only
+Meridian's prior was varied here; Section~\ref{sec:pymcsens} tries one alternative to
+PyMC-Marketing's default effect prior. The test shows
+that the estimates of this workflow move with Meridian's prior, most clearly upward. It does not
+separate the posterior's sensitivity from sampling error at every setting, and it does not show
+how the platforms would compare if each were given a prior suited to the data.
+
+\subsection{Monte Carlo error of the scored totals}
+\label{sec:mcerror}
+
+A Bayesian estimate is an average over a finite number of draws, so it carries a Monte Carlo error
+of its own, apart from any error of the model. The acceptance rule limits that error only
+indirectly. After the review it was measured in three ways, each with a different reach, because
+the study did not store the draws of its fits (Appendix~\ref{app:deviations}, item 26). The unit
+throughout is the Monte Carlo standard error of each channel's training-window total, summed over
+the channels. If every channel's estimate moved by one standard error, the contribution error
+could move by at most this sum.
+
+\begin{itemize}
+\item \emph{Computed from the draws.} The fits of Sections~\ref{sec:seeds} and~\ref{sec:prior}
+  stored the standard error of every scored total. Over the \mcExactAccepted{} accepted ones,
+  the summed error had a median of \mcExactMeridianSalesMedian{} points of sales for Meridian and
+  \mcExactPymcSalesMedian{} for PyMC-Marketing, with maxima of \mcExactMeridianSalesMax{} and
+  \mcExactPymcSalesMax{} (Table~\ref{tab:mcerror}). Of these fits, \mcExactBaseline{} reproduce
+  accepted fits of the frozen evaluation exactly (Section~\ref{sec:prior}), so for those the
+  figure is that of the frozen fit itself.
+\item \emph{Convergence of the totals themselves.} The S1 refits, which reproduced the frozen
+  fits, stored \Rhat{} and ESS for the scored totals of every Meridian evaluation fit. Over the
+  \mcStoredMeridianFits{} accepted fits, the largest \Rhat{} of a total was \mcStoredMeridianRhat{}
+  and the smallest ESS \mcStoredMeridianEss{}. The totals of most rejected fits had converged
+  too: of the \rejFits{} Meridian evaluation fits that the strict rule rejected, the scored totals
+  of \rejTotalsOk{} meet the rule's thresholds themselves (\Rhat{} at most 1.01, bulk and tail ESS
+  at least 400), and \rejTotalsOkNoDiv{} of those fits had no divergent transitions. The two
+  exceptions are a Meta reference fit (\Rhat{} \rejMetaRhat{}, ESS \rejMetaEss{}) and a PyMC Labs
+  geo16 fit (ESS \rejPymclabsEss{}). The rule takes the worst of the \monitoredLo{} to
+  \monitoredHi{} quantities monitored in a model, and what failed was mostly the time baseline:
+  in \rejTimeOnly{} of the \rejFits{} fits the only quantities over a threshold were the knot
+  values and the weekly time effects computed from them, \rejAlsoOther{} fits also failed on a
+  media parameter or another quantity, and \rejDivOnly{} were rejected on divergent transitions
+  alone. No such diagnostics are stored for PyMC-Marketing's \rejPymcFits{} rejected evaluation
+  fits or for the pilots of the cells the screen rejected, so this says nothing about them
+  (Appendix~\ref{app:deviations}, item 28). The one exception is a rejected fit on Google data
+  that Section~\ref{sec:pymcsens} refitted and reproduced exactly: it was rejected on a divergent
+  transition, and its totals met the thresholds (\Rhat{} \pmVerifyRhat, smallest ESS
+  \pmVerifyEss). The refits of PyMC-Marketing's
+  \mcStoredPymcFits{} accepted geographic fits (Appendix~\ref{app:deviations}, item 19), which
+  are new draws and not the frozen ones, gave \mcStoredPymcRhat{} and \mcStoredPymcEss{}.
+\item \emph{Approximated for the frozen evaluation.} For every accepted Bayesian fit of the frozen
+  evaluation, the error was approximated from stored quantities: the width of each total's 90\%
+  interval, divided by 3.29 and by the square root of an ESS. This assumes a roughly normal
+  posterior, and it uses the ESS of the totals where the refits above supply it and the fit's
+  smallest ESS elsewhere. It is a diagnostic, not a bound. Its medians are
+  \mcApproxMeridianSalesMedian{} points of sales for Meridian and \mcApproxPymcSalesMedian{} for
+  PyMC-Marketing; the largest value, \mcApproxPymcSalesMax{} points, belongs to a fit whose
+  contribution error is \mcApproxWorstError{}\% of the media effect.
+\end{itemize}
+The approximation was checked against the computed value on the fits that have both. With the ESS
+of the totals, it was \mcCheckTotalsLo{} to \mcCheckTotalsHi{} times the computed value for a
+single channel, with a median of \mcCheckTotalsMedian{}; with the fit's smallest ESS, the median
+was \mcCheckFitMedian{}. It can therefore understate a channel's error by a factor of two or
+more, and it overstates it more often.
+
+For accepted fits the Monte Carlo error is thus typically under half a point of sales. The
+differences between platforms that the paper reports are mostly several points, and the fitting
+seeds of Section~\ref{sec:seeds} show the same thing directly: in every cell except
+PyMC-Marketing's national model on Meta data, which did not converge, a Bayesian estimate ranged over a median of \seedBayesWithinLo{} to \seedBayesWithinHi{} points of sales
+across five seeds.
+
+\subsection{PyMC-Marketing's effect prior and geographic pooling}
+\label{sec:pymcsens}
+
+Section~\ref{sec:prior} varied Meridian's prior and left PyMC-Marketing's settings as they were.
+The second referee review asked for the matching test of two choices suspected to lie behind
+PyMC-Marketing's largest errors: the default priors of its national model (finding~3) and the adstock and saturation
+shapes that its geographic model shares across geographies (finding~11). Both tests were fixed
+after every other result had been seen and before any of their fits ran
+(Appendix~\ref{app:deviations}, item 29, which also lists the statistics chosen after the fits
+were seen). Each tries one alternative, the one the package itself documents. Every fit is scored whatever its verdict, as in Section~\ref{sec:prior}, so the
+allocation columns of Table~\ref{tab:pymcsens} cover all 10 fits of a row, where
+Table~\ref{tab:alloc} covers accepted fits only.
+
+\begin{table}[t]
+\centering
+\tablesize
+\caption{PyMC-Marketing under one alternative to each of two settings, ten evaluation datasets per
+row. The first row of each block is the study's setting: the frozen fits on Google and PyMC Labs
+data, and fits at base settings on Meta data, where the screens rejected the cell. True, Estimated
+share, Change, Both accepted, Bias, contribution error and misallocation as in
+Table~\ref{tab:priorsens}. Allocation: the median estimated and realized gain, as a percentage of
+the true held-out-window media revenue of the existing plan, and the fits whose plan did worse
+than the existing one.
+Bend as in Table~\ref{tab:curvature} (1: a straight line; median over the fits). Fits are scored
+whatever their verdict; Accepted counts those that met the strict standard.}
+\label{tab:pymcsens}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_pymc_sensitivity.tex}\end{adjustbox}
+\end{table}
+
+\paragraph{The effect prior scaled by spend share.}
+By default each channel's saturation amplitude has a HalfNormal prior with a scale of 2. The
+package's example notebook \citep{pymcmmmexample} sets the scale to the number of channels times
+the channel's share of spend, so that the scales average 1 and a channel with more spend is
+allowed a larger effect. The national model was refitted with this prior on the three cells of
+Section~\ref{sec:prior} and all 10 of their evaluation datasets, with the shares taken from the
+spend of the training weeks. The model's inputs did not change: on Google and Meta data it still
+received impressions or clicks and no spend (Section~\ref{sec:settings}), and spend entered only
+through these scales. Nothing else changed either: the notebook also changes the priors of the
+intercept, the controls, the seasonality and the noise, and those stayed at the package defaults
+so that the test changes one thing. On Google and PyMC
+Labs data the comparison is with the frozen fits; a refit with the default prior through the
+revised code reproduced the frozen fit exactly on the first dataset of each cell. On Meta data
+the comparison is with fits under the default prior at base settings, three from
+Section~\ref{sec:seeds} and seven new ones.
+
+\begin{itemize}
+\item \emph{Before the data, the alternative implies about half the default's total.} On the first
+  dataset of the three cells, \priorDraws{} prior draws gave a mean media effect of
+  \pmPriorSpendLo{} to \pmPriorSpendHi{} times sales, against \pmPriorDefaultLo{} to
+  \pmPriorDefaultHi{} under the default.
+\item \emph{Google data (true share \pmGoogleNatTrue\%).} The estimate barely moved: a median of
+  \pmGoogleNatSpendShare\% of sales against \pmGoogleNatDefaultShare\%, and a contribution error
+  of \pmGoogleNatSpendErrSales{} points of sales against \pmGoogleNatDefaultErrSales. The
+  misallocation was \pmGoogleNatSpendMisalloc{} points against \pmGoogleNatDefaultMisalloc, where
+  crediting by spend share gives \pmGoogleMediaSpendBaseline. The plans did worse than the
+  existing one in \pmGoogleNatSpendWorse{} of the 10 fits under both priors.
+  The strict standard was met by \pmGoogleNatSpendAccepted{} fits, against
+  \pmGoogleNatDefaultAccepted. The Monte Carlo error of the totals under the alternative, summed
+  over the channels, was \pmGoogleNatMcseLo{} to \pmGoogleNatMcseHi{} points of sales per fit,
+  about the size of the change, so the change may be sampling noise.
+\item \emph{PyMC Labs data (true share \pmPymclabsNatTrue\%).} On nine datasets the estimated
+  share moved by at most \pmPymclabsRestShareMove{} points of sales and the misallocation by at
+  most \pmPymclabsRestMisallocMove{} points. On the tenth, whose frozen fit was already rejected,
+  sampling failed under the alternative (\pmPymclabsBadDiv{} divergent transitions, \Rhat{}
+  \pmPymclabsBadRhat).
+\item \emph{Meta data (true share \pmMetaNatTrue\%).} No fit converged under either prior
+  (\Rhat{} \pmMetaNatDefaultRhatLo{} to \pmMetaNatDefaultRhatHi{} under the default and
+  \pmMetaNatSpendRhatLo{} to \pmMetaNatSpendRhatHi{} under the alternative), so these figures
+  describe where the chains were and not a posterior. The median estimate fell from
+  \pmMetaNatDefaultShare\% to \pmMetaNatSpendShare\% of sales, and it fell on all 10 datasets.
+  Only that common direction can be read. Under the default prior the estimate on one dataset
+  ranged over a median of \pmMetaSeedRange{} points of sales across five fitting seeds
+  (Section~\ref{sec:seeds}), which is larger than most of the falls seen here. The same holds
+  for the other differences: media were still credited with more than all of sales in
+  \pmMetaNatSpendOverSales{} fits, against \pmMetaNatDefaultOverSales, and the misallocation was
+  \pmMetaNatSpendMisalloc{} points against \pmMetaNatDefaultMisalloc, where crediting by spend
+  share gives \pmMetaSpendBaseline{} and the range across seeds was \pmMetaSeedMisalloc{} points.
+\end{itemize}
+
+\paragraph{Adstock and saturation per geography.}
+The geographic model was refitted on Google reference data, all 10 evaluation datasets, with one
+adstock and one saturation parameter set for each geography and channel. This is the package's
+default when a model has dimensions; the frozen configuration shares these parameters across
+geographies (Section~\ref{sec:fairness}). The comparison is with the frozen fits. Geographic
+refits do not reproduce stored draws exactly (Appendix~\ref{app:deviations}, item 19), so no
+matched refit of the frozen setting was run. Two of the 10 fits repeat exploratory refits of
+finding~11, whose curve shapes had been seen; their scored totals had not been stored.
+
+\begin{itemize}
+\item \emph{The median total was close to the truth.} The estimated share rose on all 10
+  datasets, from a median of \pmGoogleGeoSharedShare\% to \pmGoogleGeoPerGeoShare\% of sales
+  against a true \pmGoogleGeoTrue\%. Fit by fit the bias ran from \pmGoogleGeoPerGeoBiasLo{} to
+  \pmGoogleGeoPerGeoBiasHi{} points of sales. The contribution error fell from
+  \pmGoogleGeoSharedErrSales{} to \pmGoogleGeoPerGeoErrSales{} points of sales and was lower on
+  \pmGoogleGeoPerGeoLowerError{} of the 10 datasets; it was still \pmGoogleGeoPerGeoErrMedia\% of
+  the media effect.
+\item \emph{The split improved less.} The misallocation fell from \pmGoogleGeoSharedMisalloc{} to
+  \pmGoogleGeoPerGeoMisalloc{} points, where crediting by spend share gives
+  \pmGoogleRefSpendBaseline. The split was closer to the truth than spend shares in
+  \pmGoogleGeoPerGeoBelowSpend{} of the 10 fits, against \pmGoogleGeoSharedBelowSpend.
+\item \emph{The response curves bent.} The median bend fell from \pmGoogleGeoSharedBend{} (a
+  straight line) to \pmGoogleGeoPerGeoBend, against \truthBendGoogle{} for the true response on
+  Google data.
+\item \emph{The plans promised less and still lost in most fits.} The median estimated gain fell
+  from \pmGoogleGeoSharedGain\% to \pmGoogleGeoPerGeoGain\%, and the median realized gain went
+  from \pmGoogleGeoSharedRealized\% to \pmGoogleGeoPerGeoRealized\%. The plan did worse than the
+  existing one in \pmGoogleGeoPerGeoWorse{} of the 10 fits, against all 10, and in
+  \pmGoogleGeoPerGeoAcceptedWorse{} of the \pmGoogleGeoPerGeoAccepted{} accepted fits.
+\item \emph{Fewer fits met the strict standard.} Of the 10 fits, \pmGoogleGeoPerGeoAccepted{}
+  were accepted, against \pmGoogleGeoSharedAccepted. With one fit per dataset that count is weak
+  evidence, because verdicts near the thresholds changed with the fitting seed
+  (Section~\ref{sec:seeds}). The firmer difference is in divergent transitions:
+  \pmGoogleGeoPerGeoDivergent{} of the 10 per-geography fits had them and none of the frozen fits
+  did. The worst \Rhat{} was \pmGeoRhatMax{} and the smallest ESS \pmGeoEssMin. A fit took a
+  median of \pmGeoRuntime{} minutes against \pmGeoRuntimeBase.
+\end{itemize}
+Three limits apply. First, most of the per-geography fits failed the strict checks. Monte Carlo
+error does not account for their difference from the frozen fits: summed over the channels it had
+a median of \pmGeoMcseMedian{} points of sales and a maximum of \pmGeoMcseMax, where the
+estimated share rose by \pmGoogleGeoPerGeoShareDiffLo{} to \pmGoogleGeoPerGeoShareDiffHi{} points.
+The divergent transitions remain a caveat, because they can bias an estimate. Only
+\pmGoogleGeoPerGeoPairs{} datasets had accepted fits under both settings; on those the estimated
+share rose by \pmGoogleGeoPerGeoSharePairs{} points. Second, each test tried one alternative on
+few cells, and the pooling test used one generator and freed adstock and saturation together.
+Third, the prior test changed the effect prior alone. The notebook also sets the intercept's
+prior, and in the exploratory refits of finding~3 a positive intercept reduced the
+over-statement on one dataset more than a smaller effect prior did. The tests show that the
+documented effect prior, applied alone, leaves PyMC-Marketing's national over-statement on Google
+data almost unchanged, and that the geographic model's under-statement there and its straight
+response curves depend on sharing the adstock and saturation shapes across geographies, as the
+exploratory refits of finding~11 suggested. Neither alternative
+turned the losing plans on Google data into winning ones. Neither test shows what a configuration
+tuned by an experienced user would achieve.
 
 \FloatBarrier
 \section{Exploratory findings}
 \label{sec:findings}
 
-The findings in this section were picked out after every result, including the sensitivity
-analyses, had been seen. They are descriptive patterns, not pre-specified hypotheses. Each rests
+The findings in this section were picked out after every result of the frozen evaluation and of
+the first seven sensitivity analyses had been seen, and before the analyses that followed the
+referee reviews (Sections~\ref{sec:intermediate} to~\ref{sec:pymcsens}). They are descriptive patterns, not pre-specified hypotheses. Each rests
 on at most ten seeds per cell and holds for these generators, settings and machine. Findings 2, 3,
 5 and 6 rest on the most consistent patterns; 8 and 9 are the most tentative; 11 describes the saved
 response curves and adds exploratory refits of one dataset.
@@ -1073,7 +1692,7 @@ evaluation fit (strict standard); Meridian is excluded from the forecast compari
 \label{fig:forecast}
 \end{figure}
 
-\paragraph{2. Among national models, each Bayesian platform was most accurate on its own authors' generator; Robyn was not.}
+\paragraph{2. Among national models, PyMC-Marketing was the most accurate on PyMC Labs data, and Meridian tended to be most accurate on Google data.}
 \begin{itemize}
 \item \emph{PyMC Labs data:} PyMC-Marketing was the most accurate national model, ahead of Meridian
   and Robyn in every paired seed (Tables~\ref{tab:national} and~\ref{tab:paired}).
@@ -1083,6 +1702,18 @@ evaluation fit (strict standard); Meridian is excluded from the forecast compari
   to Meridian's on the reference profile and above it on media16 and geo16
   (Table~\ref{tab:pracnat}).
 \item \emph{Meta data:} no platform had the advantage (finding 7).
+\item \emph{Against spend shares} (Section~\ref{sec:accuracy}): on Google data Meridian's split
+  across channels was about what crediting by spend share gives
+  (\ssGoogleMeridianNationalTruth{} points against \ssGoogleMeridianNationalBase), and its bias
+  in the total was about equal to Robyn's (\biasGoogleMeridianNational\% against
+  \biasGoogleRobynNational\%, Table~\ref{tab:bias}), so its lead over Robyn there is in the
+  split. Whether that split came from the data or from a prior that expects effects in
+  proportion to spend was not tested.
+\item \emph{Under other priors for Meridian} (Section~\ref{sec:prior}): PyMC-Marketing kept the
+  lower error on at least \psPymclabsAbovePymcMin{} of 10 PyMC Labs datasets, and Meridian kept a
+  lower error than PyMC-Marketing on all 10 Google datasets. Meridian's lead over Robyn on Google
+  data fell to \psGoogleMeanLowBelowRobyn{} of 10 datasets with its prior mean at 20\%, a setting
+  at which most of its fits failed the strict checks.
 \end{itemize}
 The mechanism is not simply shared functional form. Google's generator uses Meridian's own
 transforms and draws their parameters from Meridian's priors. PyMC Labs' generator imports
@@ -1096,16 +1727,18 @@ accurate than either of Meridian's models.
 
 \paragraph{3. Large biases usually had a consistent direction for a given configuration and generator.}
 Of the \nBigBias{} configuration--generator pairs whose median media bias exceeded 20\% in size,
-\nBigBiasConsistent{} erred in the same direction in at least 92\% of their fits (Table~\ref{tab:bias},
-Figure~\ref{fig:bias}):
+\nBigBiasConsistent{} erred in the same direction in at least 92\% of their fits, the shares
+averaged over profiles (Table~\ref{tab:bias}, Figure~\ref{fig:bias}):
 \begin{itemize}
 \item Robyn under-stated the total media effect in every fit on PyMC Labs data and 93\% of fits on
   Google data;
 \item Meridian under-stated it in every Google fit and over-stated it in every accepted Meta fit;
 \item PyMC-Marketing's national model over-stated it in every Google fit, while its geographic model
-  under-stated it in 92\%; on Meta data its geographic model over-stated it in every fit.
+  under-stated it in 93\%; on Meta data its geographic model over-stated it in every fit.
 \end{itemize}
-The exception was Robyn on Meta data, whose errors split between large under- and over-statement.
+The exception was Robyn on Meta data, whose errors split between large under- and over-statement:
+its median bias was $-$76\% and $-$64\% on the reference and geo16 profiles and $+$207\% on media16,
+so no single figure describes it.
 Because the direction depends on the configuration as well as the platform, summaries by platform
 mix opposite biases. Systematic bias does not average out over seeds.
 
@@ -1140,13 +1773,16 @@ finding~1 would predict. All refits converged (worst \Rhat{} 1.004, no divergent
 This is evidence from one dataset and two priors, not a corrected specification. Neither change
 removed the bias, and two other candidate causes, the mismatch between the generator's Hill
 response and the fitted logistic one and the loss of geographic information in the national
-view, were not separated from the priors' effect.
+view, were not separated from the priors' effect. A later test on all 10 datasets of this cell,
+with the effect prior scaled by spend share that the package documents and the intercept's prior
+left at its default, left the over-statement almost unchanged (Section~\ref{sec:pymcsens}).
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth]{generated/fig_bias.pdf}
-\caption{Media bias of every accepted evaluation fit (strict standard), by platform and generator;
-bars are medians. The dashed line marks an estimate of no media effect. Symmetric log scale.}
+\caption{Media bias of every accepted evaluation fit (strict standard), by platform and generator,
+with a platform's configurations and profiles together; Table~\ref{tab:bias} gives the medians of
+each. The dashed line marks an estimate of no media effect. Symmetric log scale.}
 \label{fig:bias}
 \end{figure}
 
@@ -1173,8 +1809,8 @@ Meridian's geographic models without the initialization weeks' media that it alo
 moved their contribution error by a median \sThreeGeoPlContribLo{} to \sThreeGeoPlContribHi{}
 points (Section~\ref{sec:s3}), so the extra history does not explain their accuracy.
 
-\paragraph{5. Convergence limited the study far more than compute.}
-Every rejection was a convergence failure (Section~\ref{sec:feasibility}). Under the strict
+\paragraph{5. Every rejected configuration failed the convergence checks at the sampling settings tried.}
+No configuration was rejected for any other reason (Section~\ref{sec:feasibility}). Under the strict
 standard, only Robyn's per-product models were too slow to admit, just over the 10-minute limit,
 and no admitted cell's median iteration exceeded 9 minutes. Under the laxer standard compute binds
 more often: three Meridian geographic cells were costly at both the base and the repaired
@@ -1186,15 +1822,18 @@ These results come from the models' response curves under the study's common opt
 the platforms' own optimizers. By configuration (Table~\ref{tab:alloc}):
 \begin{itemize}
 \item \emph{Google data:} the curves of PyMC-Marketing's national and geographic models and of
-  Robyn estimated median gains of 8.6, 11.1 and 15.9\%, where a median of 1.7 to 2.1\% was
-  achievable. Their plans were worse than the existing plan in 85, 100 and 93\% of fits.
+  Robyn estimated median gains of 8.5, 12.1 and 17.2\%, where a median of 1.7 to 2.0\% was
+  achievable. Their plans were worse than the existing plan in 84, 100 and 93\% of fits.
 \item \emph{PyMC Labs and Meta data:} their estimates also exceeded their realized gains, by up to
-  20 points (Meta data: PyMC-Marketing 19.5\% estimated against $-$0.6\% realized).
-\item \emph{Meridian:} its estimates were close to its realized gains on Google and PyMC Labs data.
+  18 points (Meta data: PyMC-Marketing 19.3\% estimated against 1.4\% realized).
+\item \emph{Meridian:} its estimates were close to its realized gains on Google and PyMC Labs data,
+  and above them in \gainOverMeridianGooglePymclabs{} of the \gainPairsMeridianGooglePymclabs{}
+  configurations there, by \gainOverMeridianGooglePymclabsLo{} to
+  \gainOverMeridianGooglePymclabsHi{} points.
   On Meta data it estimated 3.2\% and realized $-$2.3\%, far below the 40\% achievable.
 \end{itemize}
-Where little can be gained, over-confident response curves turn a small opportunity into a loss. A
-large estimated uplift is a warning sign. Little could be gained on Google data because the
+Where little can be gained, over-confident response curves turn a small opportunity into a loss.
+Little could be gained on Google data because the
 generator's existing plan is already close to the best plan the bounds allow: at the existing
 spend the channels' true marginal returns are nearly equal, and the true response levels off
 (Section~\ref{sec:limitations}, Generators). The geographic PyMC-Marketing plans are the extreme case
@@ -1205,13 +1844,28 @@ breaking Robyn's tied plans toward the existing plan leaves
 its Google medians unchanged but moves its Meta medians by up to \sFiveTieRealizedMaxChange{}
 points of realized gain, and single Meta fits by far more (Section~\ref{sec:s5}).
 
-\paragraph{7. On Meta's generator, no platform's attribution clearly beat ``media does nothing''.}
+\paragraph{7. On data adapted from Meta's generator, no platform recovered both the total media effect and its split across channels.}
 Table~\ref{tab:meta} collects the Meta results.
 \begin{itemize}
-\item \emph{Robyn:} it had the lowest ROI error on every profile, but at about the 100\% baseline,
-  largely by attributing little to media: it under-stated media in 9 of 10 reference seeds (median
-  bias $-$76\% over all ten). On media16 it over-stated media by 169 to 413\% in 7 of 10 seeds.
-\item \emph{PyMC-Marketing:} it erred consistently, over-stating media in every fit.
+\item \emph{PyMC-Marketing's geographic model:} its total was closer to the truth than an estimate
+  of zero in all \metaFitsPymc{} fits. It over-stated media in every fit, by a median of
+  \metaBiasPymcLo{} to \metaBiasPymcHi\% across the profiles. It credited a median of
+  \metaMisPymcLo{} to \metaMisPymcHi{} points of the effect to the wrong channels, so its
+  contribution error was below the 100\% of a zero estimate in only \metaBelowPymc{} of them.
+\item \emph{Robyn:} its total was closer to the truth than an estimate of zero in \metaCloserRobyn{}
+  of \metaFitsRobyn{} fits; \metaRobynUnderHalf{} of those \metaRobynCloserFits{} fits under-stated
+  media by more than half. It under-stated media in 9 of 10 reference seeds (median bias $-$76\%
+  over all ten), and on media16 it over-stated media by 169 to 413\% in 7 of 10 seeds. Its median
+  misallocation was \metaMisRobynLo{} to \metaMisRobynHi{} points, and the split depended on the
+  fitting seed: on one dataset the misallocation ran from \seedRobynMetaMisLo{} to
+  \seedRobynMetaMisHi{} points across five seeds (Section~\ref{sec:seeds}). It had the lowest ROI
+  error on every profile, at about the 100\% of a zero estimate.
+\item \emph{Meridian:} under the laxer standard it over-stated the total in every fit, by a median
+  of 165 to 266\% across its models and profiles. The estimate moved with the mean of its prior
+  (Section~\ref{sec:prior}).
+\item \emph{Against spend shares:} crediting the channels by spend share misallocates
+  \ssBaseMetaLo{} to \ssBaseMetaHi{} points on Meta data, and averaged over the profiles no
+  platform did better (Section~\ref{sec:accuracy}).
 \item \emph{Allocation:} the median achievable gain was \gainMeta\%. The models' plans realized a
   median gain of \realizedMeta\% and fell \regretMeta\% short of the oracle's plan.
 \end{itemize}
@@ -1229,9 +1883,11 @@ Several properties of the Meta scenarios could explain the difficulty, but none 
 \begin{table}[t]
 \centering
 \tablesize
-\caption{Meta's generator: medians for the reference / media16 / geo16 profiles. Contribution error,
-ROI error and media bias in \% (estimating no media effect scores 100, 100 and $-$100); regret and
-test MAPE in \%. Robyn and PyMC-Marketing under the strict standard. $^\ast$Under the
+\caption{Meta's generator: medians for the reference / media16 / geo16 profiles, with the minimum and
+maximum beneath. Contribution error and media bias are given in \% of the true media effect and in
+points of sales; estimating no media effect scores 100\% contribution error, 100\% ROI error and
+$-$100\% media bias, which is about 9 points of sales. Misallocation is in points; ROI error,
+regret and test MAPE in \%. Robyn and PyMC-Marketing under the strict standard. $^\ast$Under the
 \Rhat{}~$<$~1.2 standard, because the strict one accepts few Meridian fits on Meta data;
 Meridian's geo16 geographic model is costly and was not evaluated. Robyn's and PyMC-Marketing's
 columns do not share inputs (national and geographic). \textsuperscript{f}: Meridian's columns, as in
@@ -1244,7 +1900,7 @@ Table~\ref{tab:national}.}
 Median coverage of the nominal 90\% intervals fell short in 10 of the 11 Bayesian
 configuration--generator pairs (Table~\ref{tab:bias}). Meridian's accurate geographic models on PyMC
 Labs data covered only about half to two thirds of the true contributions. PyMC-Marketing on Meta
-data covered 38\% despite very wide intervals. The one pair at nominal coverage, PyMC-Marketing's
+data covered 34\% despite very wide intervals. The one pair at nominal coverage, PyMC-Marketing's
 national model on Google data, reached it with intervals more than six times the true contribution
 wide. This finding is tentative, because a fit's coverage is taken over only its 8
 or 16 channels.
@@ -1318,7 +1974,10 @@ while the in-sample fit changes by under one percent between the alternatives. T
 evidence from one dataset, not an explanation established for the study: it does not say which
 pooling a practitioner
 should prefer, and it says nothing about Robyn's or Meridian's curve shapes, which were not
-examined this way.
+examined this way. A later test on all 10 evaluation datasets of the Google reference cell agrees
+with it: with one shape per geography the curves bent and the estimated total was close to the
+truth, though fewer fits met the strict standard and most plans still lost
+(Section~\ref{sec:pymcsens}).
 
 \begin{table}[t]
 \centering
@@ -1345,11 +2004,13 @@ Seven practical implications follow, with the supporting evidence and its limits
   forecast error picked the more accurate among models fitted to the same data more often than
   chance, but less often than a benchmark that knew from other datasets which configuration usually
   attributed best, and small forecast errors accompanied large attribution errors (finding~1).
-\item \emph{Hold to strict convergence diagnostics, and budget time for convergence checks and
-  remediation.} In this study every rejection was a convergence failure, and on one CPU-only machine
-  most admitted configurations fitted in minutes (finding~5). Accepting fits at \Rhat{}~$<$~1.2
+\item \emph{Check convergence, and budget time for remediation.} In this study \nRejected{} of the \nCells{} configurations did not meet the strict
+  checks at the sampling settings tried (finding~5). Accepting fits at \Rhat{}~$<$~1.2
   widened the usable set, and the fits it added tended to be less accurate, though that evidence is
-  weak (finding~10).
+  weak (finding~10). Of the \rejFits{} Meridian evaluation fits the strict rule rejected, the
+  scored channel totals of \rejTotalsOk{} met its thresholds themselves, mostly because only the
+  time baseline had failed, and near a threshold the verdict changed with the fitting seed
+  (Sections~\ref{sec:mcerror} and~\ref{sec:seeds}).
 \item \emph{Treat a model's estimated reallocation gain as a hypothesis, and allow for
   optimism.} For two of the three platforms, median estimated gains exceeded median realized gains
   in every evaluated configuration--generator pair, using the study's common optimizer. Narrower
@@ -1363,9 +2024,9 @@ Seven practical implications follow, with the supporting evidence and its limits
 \item \emph{Consider geographic models, while checking convergence.} Under the laxer convergence
   standard, geographic models usually improved attribution over the same platform's national model
   on the seeds where both were accepted, with one exception (finding~4).
-\item \emph{Do not generalize from one benchmark.} No platform did well on every generator, and
-  among national models each Bayesian platform did best on its own authors' data (findings~2
-  and~7). Performance on one generator does not establish performance on another, so comparisons
+\item \emph{Do not generalize from one benchmark.} No platform did well on every generator.
+  Among national models, PyMC-Marketing was the most accurate on PyMC Labs data, and Meridian
+  tended to be most accurate on Google data (findings~2 and~7). Performance on one generator does not establish performance on another, so comparisons
   using simulated data should use several independently authored generators and report their
   results separately.
 \item \emph{Calibrate with experiments where you can.} All three platforms accept experimental
@@ -1386,10 +2047,17 @@ Corrections from maintainers and users are welcome.
 \paragraph{Meridian.}
 \begin{itemize}
 \item \emph{Prior:} the outcome is declared non-revenue, so Meridian sets its ROI prior from its
-  total-media-contribution default, which does not depend on the currency scale. Meridian's default ROI prior for a revenue
-  outcome would have been right in one generator and far off in the others, where true ROI runs
-  from about 0.02 to several hundred. A user with a credible ROI prior would use it; this study does
-  not measure that.
+  total-media-contribution default, which does not depend on the currency scale. That default
+  expects all media together to drive 40\% of the outcome, with a standard deviation of 20 points
+  \citep{meridianroiprior}. It is close to the truth on Google data and far from it on Meta data,
+  and Section~\ref{sec:prior} reports how its estimates moved when the prior was changed. The
+  default gives every channel the same prior distribution of ROI, independently, so before the data
+  are seen it expects each channel's effect to be in proportion to its spend; the prior
+  sensitivity changed the total that this prior expects and not that property
+  (Section~\ref{sec:accuracy}). Meridian's default
+  ROI prior for a revenue outcome would have been right in one generator and far off in the others,
+  where true ROI runs from about 0.02 to several hundred. A user with a credible ROI prior would
+  use it; this study does not measure that.
 \item \emph{Time effects and forecasting:} Meridian's documentation recommends starting with its
   automatic knot selection for most uses \citep{meridianknots}. It is not the package default, which
   is one knot for a national model and one per week for a geographic model
@@ -1418,13 +2086,27 @@ Corrections from maintainers and users are welcome.
   shape. Every accepted geographic fit exported straight-line response curves over the allocation
   range (finding~11), and exploratory refits of one dataset suggest that the shape depends on this
   pooling and its interaction with the priors. The package's default under dimensions, one
-  saturation shape per geography and channel, was not used, and no setting was changed after this
-  was seen.
+  adstock and saturation shape per geography and channel, was not used, and no setting was changed after this
+  was seen. A later test of that default on Google reference data brought the estimated total
+  close to the truth and bent the curves; fewer fits met the strict standard and most plans still
+  lost (Section~\ref{sec:pymcsens}).
 \item \emph{Media history:} the model has no input for media before the first training week, so
   adstock starts from zero there. Robyn could take earlier rows only with their outcome, so it
   also starts at the first training week; Meridian receives the earlier media. S3 refit Meridian
   without it: its geographic accuracy was unchanged and its Meta reference fits, already above
   100\% contribution error, moved most (Section~\ref{sec:s3}).
+\item \emph{Priors:} the package's default priors are set per channel, and together they imply a
+  total media effect of several times sales before the data are seen
+  (Section~\ref{sec:prior}). The study used the defaults. After the results were seen, one
+  alternative was tried on three cells, the effect prior scaled by each channel's share of spend,
+  with every other prior at its default: it halved the total the prior implies and left the
+  estimates on Google and PyMC Labs data almost unchanged (Section~\ref{sec:pymcsens}). Apart
+  from that and the two exploratory refits of one dataset under finding~3, no other prior was
+  tested.
+\item \emph{Population:} Meridian's geographic model received each geography's population on
+  Google and Meta data, the two generators that have one. PyMC-Marketing's geographic model has no
+  population input, and the study did not divide its data by population before fitting. Whether
+  per-capita data would change its geographic results was not tested.
 \end{itemize}
 
 \paragraph{Robyn.}
@@ -1433,7 +2115,23 @@ Corrections from maintainers and users are welcome.
   weeks were used, as by the other platforms.
 \item \emph{Hyperparameters and selection:} the hyperparameter ranges are the envelope of Robyn's
   documented ranges, because channel types are not known to the model. The selection rule was
-  fixed in advance.
+  fixed in advance: Robyn's own selected model if it names one, and otherwise, among the models
+  Robyn puts forward as the representatives of its clusters, the one with the lowest prediction
+  error on the training weeks. Robyn named none in any fit, so the second rule chose the model
+  in all \robynSelEval{} evaluation fits and in every other Robyn fit of the study. Its last step
+  looks at prediction error alone. In practice an analyst chooses among the representatives with
+  knowledge of the business, which a benchmark cannot supply. The candidates were not stored, so
+  no other rule was tested, and whether another rule would change Robyn's zero curves
+  (finding~11) or its dependence on the seed (Section~\ref{sec:seeds}) is not known.
+\item \emph{What stands in for a prior:} Robyn has no prior, but three parts of its procedure
+  shape the estimates as a prior would. Its ridge penalty shrinks every coefficient toward zero,
+  and the media coefficients cannot be negative. Its search scores each candidate model on two
+  objectives: prediction error, and the distance between the channels' shares of the estimated
+  effect and their shares of spend. The second objective favours models that credit channels in
+  proportion to their spend. Finally, one model is selected from the candidates that are best on
+  the two objectives together, after clustering them. None of these was changed, and the study
+  did not measure what each contributes; the fitting seeds of Section~\ref{sec:seeds} show how
+  much the selected model varies from one search to the next.
 \item \emph{Geography and products:} Robyn has no geographic configuration, and its per-product
   models were just over the 10-minute admission limit.
 \end{itemize}
@@ -1555,14 +2253,14 @@ and results (see Statements).
 
 Fitted to each other's simulated data, the three open-source MMM platforms differed greatly in
 accuracy between generators, and their ordering changed with the generator: among national models,
-each Bayesian platform did best on data from its own authors, and no platform recovered media
-effects well on Meta's generator. Compute rarely limited the study, even on one CPU-only machine: every
-admitted cell's median fit took under 9 minutes, and only \nCostly{} cells were too slow to admit.
-Whether a fit had converged was the more frequent limit. The checks a practitioner can run without ground truth were
+PyMC-Marketing was the most accurate on PyMC Labs data, and Meridian tended to be most accurate
+on Google data; on data adapted from Meta's generator no platform recovered both the total media
+effect and its split across channels. Of the \nCells{} configurations, \nRejected{} did not meet the
+strict convergence checks at the sampling settings tried. The checks a practitioner can run without ground truth were
 unreliable guides to attribution: held-out forecast error picked the more accurate model more often
 than chance but less often than a ground-truth benchmark, small forecast errors accompanied
 large attribution errors, and two platforms' own estimates of their reallocation gains exceeded what their plans
-delivered. These results argue for multi-generator benchmarks, strict convergence diagnostics, and
+delivered. These results argue for multi-generator benchmarks, thorough convergence checks, and
 caution about any single MMM's attribution.
 
 \section*{Statements}
@@ -1588,7 +2286,8 @@ seeds recorded at the freeze, byte for byte on the study's platform (macOS on Ap
 the locked environments. The released configuration is the frozen one; scoring amendments are a
 separate file (Appendix~\ref{app:deviations}, item 12). The released adapters include the later
 changes made for the sensitivity analyses (Section~\ref{sec:sensitivity}) and therefore differ
-from the freeze record's adapter fingerprints. The released protocol is the extract described in
+from the freeze record's adapter fingerprints. The adapter files as they stood at the freeze are in
+\path{frozen_adapters/} and reproduce those fingerprints. The released protocol is the extract described in
 Section~\ref{sec:protocol}. Generator sources are fetched at pinned commits and used under their
 licenses (Apache-2.0 and MIT).
 
@@ -1649,7 +2348,9 @@ work as a whole.
   differs between cells of one platform.
 \item \emph{Allocation step.} The adapters gained the allocation response after the screen,
   inside the timed iteration. Fitting and acceptance were unchanged, and runtimes are reported with
-  and without the step.
+  and without the step. The screen also ran before the study's code was first committed, which
+  was done at the freeze, so the screen's fits record an uncommitted working tree, and their
+  adapter and configuration fingerprints differ from the frozen ones.
 \item \emph{Sleep.} Fits voided by the laptop sleeping would have been re-attempted as unmeasured;
   none occurred in the evaluation.
 \end{enumerate}
@@ -1743,6 +2444,150 @@ work as a whole.
   rules where the stored fits passed: one on tail ESS (358), one on \Rhat{} (1.015) and tail ESS
   (252); both refits' totals pass, and the stored verdicts stand. About 170 machine-minutes,
   outside the ledgers.
+\end{enumerate}
+
+\paragraph{After a review of the paper.}
+A referee review of the version of 4 November 2026 led to the items below. Each was recorded in
+the study's decision log before it was computed or run, and none changes a frozen result.
+\begin{enumerate}[resume]
+\item \emph{Outcomes added to the reporting.} The main accuracy tables now give the contribution
+  error and the media bias in points of sales beside the percentage of the true media effect, the
+  misallocation, and the minimum and maximum under each median. The protocol allowed either
+  denominator for the contribution error, so the second one is an addition and not the correction
+  of a deviation. Four outcomes that the protocol names had not been reported: the ROI rank
+  correlation, the share of the achievable gain captured, the distance between the model's and the
+  oracle's spend split, and the recovery per geography (Section~\ref{sec:planned}). All were in
+  the stored scorecard; no fit was rerun.
+\item \emph{Equal weight per profile.} Tables~\ref{tab:bias}, \ref{tab:alloc}
+  and~\ref{tab:s5bounds}, and the generator-level allocation medians quoted in the text, had pooled
+  the accepted fits of a generator across profiles, which weights a profile by its number of
+  accepted fits. The protocol asks for equal weights in an aggregate. Each statistic is now
+  computed within a profile and the profiles' values are averaged, and Table~\ref{tab:bias} also
+  gives the media bias of each profile. Of the 212 cells of the three tables, 127 change at the
+  printed precision, most of them by little. Three changes alter a sentence. Robyn's media bias on
+  Meta data, a pooled median of $-$43\%, has no meaningful single value: its profile medians are
+  $-$76\%, $+$207\% and $-$64\%. PyMC-Marketing's geographic plans on Meta data, a pooled median
+  loss of 0.6\%, show a gain of 1.4\% with half of the plans worse than the existing plan. And the
+  share of plans on Google data that lose at the frozen bounds, configurations pooled, falls from
+  79 to 62\%, because the product profile, on which only Meridian's per-product model was
+  accepted, now counts as one profile of four; the shares by configuration move by at most five
+  points (Table~\ref{tab:alloc}). The released results include every cell under both weightings
+  (\path{paper/generated/pooling_comparison.csv}). Figure~\ref{fig:gains} was brought under the
+  same rule later, after a review of the revised paper: its achievable gain on Meta data had still
+  been the pooled median, 39.8\%, against the \gainMeta\% of the text.
+\item \emph{Paired differences.} Table~\ref{tab:paired} lists the difference in each common seed
+  in place of bootstrap intervals, which rested on as few as four seeds.
+\item \emph{An intermediate convergence standard.} Section~\ref{sec:intermediate} judges the stored
+  diagnostics of the \interFits{} evaluation fits by a standard between the strict and the
+  practitioner one. Its thresholds were fixed before any fit had been judged by them. Nothing was
+  refitted, and a fit it accepts that the strict standard rejected is scored as the practitioner
+  analysis scored such fits.
+\item \emph{Priors on the total media effect.} Section~\ref{sec:prior} reports the total media
+  share that each Bayesian platform's prior implies, from \priorRuns{} runs that drew from the
+  prior and did no fitting, and refits Meridian's national model on one cell per generator under
+  five priors on that share. The cells, the five priors, the outcomes and the order of the fits
+  were fixed before any of them ran. The prior is set through a new option of Meridian's adapter
+  that passes Meridian's own prior with a different mean and standard deviation and changes
+  nothing else. Two checks had to pass before any variant ran, and both did: at the default mean
+  and standard deviation the option gave exactly Meridian's default prior parameters, and all 30
+  fits at those values reproduced their frozen fits, with the same verdicts and identical channel
+  totals. The comparison with the other platforms' national models on the same datasets (the last
+  two columns of Table~\ref{tab:priorsens}) was not part of that plan: it was defined after the
+  fits had been seen. So was the comparison restricted to the datasets on which the fits under
+  both priors were accepted, which a review of the revised paper asked for. The first prior-only runs, made while the option was developed, had already shown that
+  PyMC-Marketing's prior implies a media effect of many times sales; the scope and the statistic
+  of that analysis had been fixed before.
+\item \emph{Fitting seeds.} Section~\ref{sec:seeds} refits each platform's national model with
+  five fitting seeds on three datasets per generator. The cells include two that the strict
+  screen had rejected, so that the design does not select on acceptance; seed 1 is the stored fit
+  wherever one exists.
+\item \emph{Monte Carlo error.} Section~\ref{sec:mcerror} reports the Monte Carlo error of the
+  scored totals. The fits of items 24 and 25 compute it from their draws, through a new option of
+  the two Bayesian adapters that changes no other output. For the frozen evaluation, whose draws
+  were not stored, it is approximated and labelled as an approximation.
+\item \emph{Compute outside the allowance.} The ledgers stood at 65.5 of the 66 fitting hours
+  when the review arrived, so the fits of items 24 and 25 could not run inside the allowance.
+  The allowance was closed at 65.5 hours. The new fits ran on a separate ledger with its own
+  limit of 10 machine-hours, fixed before any of them ran, under the execution rules of the
+  study. They used \revHours{} machine-hours, including 0.01 for six development runs of the
+  new adapter options. With every new option off, the adapters run as before; Robyn's own
+  adapter files are unchanged since the freeze. Robyn's fits after the evaluation still record a
+  fingerprint that differs from the frozen one, because the fingerprint also covers the
+  diagnostics and data-reading modules, which changed after the evaluation fits.
+\end{enumerate}
+
+\paragraph{After a second referee review.}
+A second referee review, on 10 November 2026, of the paper as it stood after the items above, led
+to the two items below. Most quantities
+of the first were computed while the review was being checked, before the item was recorded in the
+decision log; the second was recorded before any of its fits ran. Neither changes a frozen result.
+\begin{enumerate}[resume]
+\item \emph{Reporting from the stored results.}
+  \begin{itemize}
+  \item Section~\ref{sec:mcerror} gave the convergence diagnostics of the scored totals for
+    Meridian's accepted evaluation fits only. It now gives them for the rejected fits too, and
+    says which monitored quantities failed.
+  \item Section~\ref{sec:execution} said that every cell had two pilots. The screen stopped at a
+    cell's first rejected pilot, as Appendix~\ref{app:feasibility} says, and the text now gives the
+    count.
+  \item Added: the misallocation of crediting channels in proportion to their spend, as a baseline
+    (Section~\ref{sec:accuracy}, Tables~\ref{tab:workflow} and~\ref{tab:spendshare}); the estimated
+    gain as a percentage of the model's own estimate (Table~\ref{tab:alloc}); and two outcomes the
+    protocol names that had not been reported, the scale-normalized forecast error and the
+    forecast error per geography (Table~\ref{tab:planned}); the number of admitted cells in which
+    at most half of the fits were accepted (Section~\ref{sec:feasibility}); a pointer from
+    Section~\ref{sec:accuracy} to the comparisons over more seeds; the coverage of the earlier
+    PyMC Labs benchmark (Section~\ref{sec:related}); Meridian's contribution error on Google
+    media16 over all its accepted fits beside the one on the paired seeds
+    (Section~\ref{sec:accuracy}); and, in the release, the adapter files as they stood at the
+    freeze, with a test that recomputes the frozen fingerprints from them
+    (Section~\ref{sec:protocol}).
+  \item Stated: the media variable each platform received and the standardization of
+    PyMC-Marketing's controls (Section~\ref{sec:settings}); what the fingerprints cover
+    (Section~\ref{sec:protocol}); that the screen ran before the code was committed (item 7);
+    that Robyn named no selected model in any fit, so the study's second rule chose every one
+    (Section~\ref{sec:fairness}); that Robyn's search was repeated with a second optimizer seed
+    during development (Section~\ref{sec:settings}); that Google's true media share is close to
+    the centre of Meridian's default prior because of the study's channel count
+    (Section~\ref{sec:prior}); and which of Robyn's adapter files are unchanged since the freeze
+    (item 27).
+  \item Corrected: Figure~\ref{fig:bias} no longer draws a median over a platform's pooled fits,
+    which mixed configurations and profiles; Table~\ref{tab:paired} printed a difference of
+    $-$0.12 as ``+0''; Section~\ref{sec:prior} gave one of two contribution errors; the ROI
+    error's condition of a positive true contribution was not stated; and the introduction
+    counted six sensitivity analyses.
+  \item Reworded: the recommendation on convergence (Section~\ref{sec:discussion}) and the last
+    sentence of the conclusion no longer call for strict convergence diagnostics as such, given
+    the first point above; ``where the sampler mixed'' is replaced by the cells it meant
+    (Sections~\ref{sec:seeds} and~\ref{sec:mcerror}); findings~2 and~7 now set the splits
+    beside the spend-share baseline; and finding~6 no longer calls a large estimated uplift a
+    warning sign, which the estimated gain as a percentage of the model's own estimate does not
+    support, and it gives the number of configurations in which Meridian's estimate exceeded its
+    realized gain.
+  \item Not done: the review also proposed sending the configurations to the platforms'
+    maintainers before publication, a shorter main text, moving the comparisons over more seeds
+    into the main text, a change to the abstract's ``closer than an estimate of zero'', and a test
+    of another selection rule for Robyn, which would need new fits because the candidate models
+    were not stored.
+  \end{itemize}
+\item \emph{PyMC-Marketing's effect prior and geographic pooling.} Section~\ref{sec:pymcsens}
+  refits PyMC-Marketing's national model with the effect prior scaled by spend share that its
+  documentation describes, and its geographic model with the package's default of one adstock
+  and saturation parameter set per geography and channel. The cells, the one alternative of each
+  test, the baselines and the order of the fits were recorded after every other result had been
+  seen and before any of these fits ran. The prior is a new option of the adapter; with it off,
+  the adapter reproduced the frozen fit exactly on the two datasets checked. The \pmFits{} fits,
+  those two checks, three prior-only runs and two development runs ran on the separate ledger of
+  item 27 and used \revTwoHours{} machine-hours, which brought that ledger to \revAllHours{} of
+  its 10. Every planned fit ran. Two of the per-geography fits, on the first and fourth
+  evaluation datasets, repeat exploratory refits of finding~11 (item 15) with the same
+  diagnostics; the plan did not say so. Chosen after the fits had been seen: setting the
+  misallocation beside the spend-share baseline of item 28; counting the losing plans over all 10
+  fits of a row and over the accepted ones; the counts of fits that credit media with more than
+  all of sales; the ranges of \Rhat{} and the fitting times; and setting the differences beside
+  the spread across fitting seeds and the Monte Carlo error. Table~\ref{tab:pymcsens} gives the
+  differences from the study's setting for the estimated share only; the released summary
+  (\path{pymc_sensitivity_summary.csv}) gives them for every outcome.
 \end{enumerate}
 
 \section{The common budget optimizer}
@@ -1911,10 +2756,72 @@ limitation of the configuration and does not, by itself, establish inaccurate at
 \begin{table}[ht]
 \centering
 \tablesize
-\caption{National comparison under the \Rhat{}~$<$~1.2 standard (common accepted subset). Columns and
-\textsuperscript{f} as in Table~\ref{tab:national}.}
+\caption{National comparison under the \Rhat{}~$<$~1.2 standard (common accepted subset). Columns,
+ranges and \textsuperscript{f} as in Table~\ref{tab:national}.}
 \label{tab:pracnat}
 \begin{adjustbox}{max width=\textwidth}\input{generated/tab_prac_national.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\tablesize
+\caption{Outcomes named in the protocol and not shown in the other tables, by generator and
+configuration, over the accepted evaluation fits. Each value is the median within a profile,
+averaged over the profiles with equal weight; the minimum and maximum over the fits are beneath.
+ROI rank corr.: Spearman correlation between estimated and true channel ROI. Gain captured:
+realized gain as \% of the achievable gain (negative: the plan was worse than the existing one).
+Split distance: \% of the budget that the model's plan and the oracle's place differently. Per
+geography: contribution error, ROI error and coverage over the geography-and-channel cells, in \%,
+for geographic models. Held-out forecast: the root-mean-square error of the national series over
+its mean (NRMSE), and the median MAPE per geography for geographic models. \mapenote}
+\label{tab:planned}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_planned.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\tablesize
+\caption{The split of the media effect across channels against spend shares, by generator and
+configuration (national and geographic configurations; accepted evaluation fits; medians within
+each profile, averaged over the profiles with equal weight). Each distance is half the summed
+absolute difference between two sets of channel shares, in points, for the training window. The
+distance of the estimated split from the truth is the misallocation of the other tables. The
+distance of spend shares from the truth is what crediting the channels in proportion to their
+spend would score, on the same datasets. Fits below the baseline: accepted fits whose
+misallocation is below that of spend shares on the same dataset
+(Appendix~\ref{app:deviations}, item 28).}
+\label{tab:spendshare}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_spend_share.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\tablesize
+\caption{Monte Carlo standard error of the scored channel totals of the training window, summed
+over channels, for accepted Bayesian fits (Section~\ref{sec:mcerror}). The first block is computed
+from the draws of the review's fits; the second approximates it for the frozen evaluation from
+the stored interval widths and ESS.}
+\label{tab:mcerror}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_mc_error.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\tablesize
+\caption{National comparison under the intermediate standard (\Rhat{}~$\le$~1.05, ESS~$\ge$~100, no
+divergent transitions; common accepted subset). Columns, ranges and \textsuperscript{f} as in
+Table~\ref{tab:national}.}
+\label{tab:internat}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_inter_national.tex}\end{adjustbox}
+\end{table}
+
+\begin{table}[ht]
+\centering
+\tablesize
+\caption{Geographic comparison under the intermediate standard (common accepted subset). Columns,
+ranges and \textsuperscript{f} as in Table~\ref{tab:national}.}
+\label{tab:intergeo}
+\begin{adjustbox}{max width=\textwidth}\input{generated/tab_inter_geo.tex}\end{adjustbox}
 \end{table}
 
 \begin{table}[ht]

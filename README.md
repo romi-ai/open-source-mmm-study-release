@@ -5,6 +5,7 @@ Code, protocol and paper for *Open-source marketing mix models on each other's d
 ## Contents
 
 - `osstudy/`: study code: generator adapters, patches and audits, fitting adapters, scoring, allocation, reports and sensitivity analyses
+- `frozen_adapters/`: the fitting adapters as they stood at the freeze, which reproduce the adapter fingerprints of the freeze record and of the evaluation fits (`tests/oss/test_frozen_adapters.py`); kept for audit and not imported by the study code
 - `configs/`: the study configuration
 - `docs/`: the protocol
 - `envs/`: environment locks and the pinned generator source commits
@@ -16,6 +17,7 @@ Code, protocol and paper for *Open-source marketing mix models on each other's d
 - `scripts/pymc_national_bias_diagnostic.py`: the refits of the four Google media16 fits and the two prior variants behind the paper's finding 3 diagnosis (PyMC-Marketing environment; writes under the results tree's diagnostics/pymc_national_bias/)
 - `scripts/scoring_input_audit.py`: the read-only audit of every stored fit record's inputs to the scorer (prediction, channel and product keys against the truth bundles; settings variants against the roster), behind the paper's Appendix A; driver environment; writes scoring_input_audit.csv under the results tree
 - `scripts/pymc_geo_totals_check.py`: the labelled check behind the paper's Appendix A item 19: refits of the 56 accepted geographic PyMC-Marketing evaluation fits at their frozen settings and seeds, reporting the convergence of their national totals and the sampler's tree-depth saturation, which the frozen adapter did not assess (PyMC-Marketing environment; writes under the results tree's sensitivity/s6/ and the s6_pymc_geo_totals*.csv files beside it)
+- `scripts/revision_report.py`: the tables of the analyses added after the referee reviews, behind the paper's Sections 6.8 to 6.12 and Appendix A items 23 to 29: the intermediate convergence standard, the Monte Carlo error of the scored totals, the total media share each prior implies, Meridian's national model under five priors, five fitting seeds, the convergence of the scored totals of rejected fits, the spend-share baseline, and PyMC-Marketing's national model under a spend-share prior and its geographic model under the package's default pooling (driver environment; reads the stored results and the fit records of `python -m osstudy revision run` and `python -m osstudy revision pymc`, which are kept in their own trees with their own ledger under the results tree's revision/; writes CSV files there)
 - `licenses/`: upstream license notices
 - `LICENSE`: the license of the code (Apache-2.0)
 - `NOTICE`: the copyright notice (Copyright 2026 ROMI AI, LLC)
@@ -28,14 +30,14 @@ Download the files of the archive deposit at https://doi.org/10.5281/zenodo.2381
 |---|---|---:|---:|---:|
 | `open-source-mmm-study-data.tar.gz` | Observed datasets (development and evaluation) | 576 | 83 MB | 34 MB |
 | `open-source-mmm-study-truth.tar.gz` | Generator draws, parameters, audits and ground truth | 1,440 | 510 MB | 92 MB |
-| `open-source-mmm-study-results.tar.gz` | Freeze record, development screens and repairs, fit records, attempt index, machine-time ledgers, runtime-exclusion records, scorecards, report tables and sensitivity analyses | 1,128 | 150 MB | 23 MB |
+| `open-source-mmm-study-results.tar.gz` | Freeze record, development screens and repairs, fit records, attempt index, machine-time ledgers, runtime-exclusion records, scorecards, report tables, sensitivity analyses and the analyses added after the referee review (revision/) | 1,543 | 167 MB | 26 MB |
 
 The archives' SHA-256 checksums are:
 
 ```
 6778b0267c13c21467c9d590d5b7c4c088689083a89e1aef33dc71df72bf0ae4  open-source-mmm-study-data.tar.gz
 7016af14c493e7c46178b7796ad1d85add002204c70ae859081b514915822e7a  open-source-mmm-study-truth.tar.gz
-8830d6c6aa7099f47bf8b7dbf0d05b28cbc4813a56de3e3bf4affd6a0ba84e37  open-source-mmm-study-results.tar.gz
+8b848e72922f23d283914f3cce7b9c91cef0d238269c068d75e0a70984b2c1ad  open-source-mmm-study-results.tar.gz
 ```
 
 Check the download, then unpack the archives and check every unpacked file:
@@ -44,7 +46,7 @@ Check the download, then unpack the archives and check every unpacked file:
 cd /path/to/artifacts
 shasum -a 256 -c SHA256SUMS                 # or: sha256sum -c SHA256SUMS
 for f in open-source-mmm-study-*.tar.gz; do tar xzf "$f"; done
-shasum -a 256 -c contents.sha256 --quiet    # verifies all 3,144 unpacked files
+shasum -a 256 -c contents.sha256 --quiet    # verifies all 3,559 unpacked files
 ```
 
 Unpacking creates `data/`, `truth/` and `results/`. Rebuilding the paper's tables and figures needs all three archives. To fit models to the datasets without seeing the answers, unpack the data archive alone.
@@ -70,7 +72,7 @@ Paper building additionally requires LaTeX with latexmk and BibTeX. The saved re
 
 ## Rescore from the fit records
 
-`python -m osstudy score` and `python -m osstudy report` recompute the scorecard and report tables from the fit records and the ground truth, and `python -m osstudy sensitivity report` does the same for the sensitivity analyses. The allocation check runs the PyMC Labs and Google generators' own transform code, so scoring also needs those two generator environments and the fetched sources (below). These commands write into the results tree and add their time to its ledger, so run them on a writable copy.
+`python -m osstudy score` and `python -m osstudy report` recompute the scorecard and report tables from the fit records and the ground truth, and `python -m osstudy sensitivity report` does the same for the sensitivity analyses. `python scripts/revision_report.py` rebuilds the tables of the analyses added after the referee review (the paper's Sections 6.8 to 6.12) from the stored results and the fit records under the results tree's revision/; it runs no fit and writes only into revision/. The allocation check runs the PyMC Labs and Google generators' own transform code, so scoring also needs those two generator environments and the fetched sources (below). These commands write into the results tree and add their time to its ledger, so run them on a writable copy.
 
 ## Rerun generators and models
 
@@ -125,7 +127,7 @@ Found in a pre-release review and left as released, because these files are part
 
 ## What is not included
 
-The study's internal working notes (its decision log and interim findings), console and machine-activity logs, and each fit attempt's raw output and memory samples are not published. The archived results keep the stored fit outputs and diagnostics, with each fit's runtime and peak memory, summary records of every attempt and the runtime-exclusion records. Material deviations from the protocol and analyses chosen after the results were seen are described in the paper (Appendix A and the sensitivity analyses). Code comments cite entries (D1 to D35) of the decision log; the original configuration and adapter fingerprints are retained in the archived fit records.
+The study's internal working notes (its decision log, interim findings and revision plans), console and machine-activity logs, and each fit attempt's raw output and memory samples are not published. The archived results keep the stored fit outputs and diagnostics, with each fit's runtime and peak memory, summary records of every attempt and the runtime-exclusion records. Material deviations from the protocol and analyses chosen after the results were seen are described in the paper (Appendix A and the sensitivity analyses). Code comments cite entries (D1 to D44) of the decision log; the original configuration and adapter fingerprints are retained in the archived fit records, and the adapter files they describe are in `frozen_adapters/`.
 
 ## Redactions
 

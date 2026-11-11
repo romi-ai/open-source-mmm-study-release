@@ -1,24 +1,24 @@
-\begin{tabular}{llcrrrrrr}
+\begin{tabular}{llccrrrrrrr}
 \toprule
- & & & \multicolumn{3}{c}{Gain, \% of the existing plan's revenue} & \multicolumn{2}{c}{Regret, \% of the oracle's} & Worse \\
-\cmidrule(lr){4-6}\cmidrule(lr){7-8}
-Data & Configuration & Fits & Achievable & Estimated & Realized & Hindsight & Expected & (\% fits) \\
+ & & & & \multicolumn{3}{c}{Gain, \% of the existing plan's revenue} & Estimated, \% of & \multicolumn{2}{c}{Regret, \% of the oracle's} & Worse \\
+\cmidrule(lr){5-7}\cmidrule(lr){9-10}
+Data & Configuration & Fits & Profiles & Achievable & Estimated & Realized & model's own & Hindsight & Expected & (\% fits) \\
 \midrule
-PyMC Labs & Meridian national & 17 & 9.8 & 7.8 & +7.4 & 2.6 & 2.6 & 12 \\
- & PyMC-Marketing national & 22 & 10.0 & 16.8 & +9.4 & 0.6 & 0.6 & 0 \\
- & Robyn national & 30 & 10.0 & 11.6 & +8.5 & 1.6 & 1.6 & 3 \\
- & Meridian geo & 19 & 9.8 & 9.7 & +9.5 & 0.4 & 0.4 & 0 \\
- & PyMC-Marketing product & 9 & 10.2 & 17.2 & +9.8 & 0.4 & 0.4 & 0 \\
- & Meridian per-product geo & 7 & 10.2 & 10.9 & +9.9 & 0.1 & 0.1 & 0 \\
+PyMC Labs & Meridian national & 17 & 2 & 9.6 & 7.6 & +5.7 & 12.5 & 3.5 & 3.5 & 12 \\
+ & PyMC-Marketing national & 22 & 3 & 10.2 & 16.3 & +9.1 & 16.4 & 0.9 & 0.9 & 0 \\
+ & Robyn national & 30 & 3 & 10.2 & 11.6 & +7.3 & 30.4 & 2.3 & 2.3 & 3 \\
+ & Meridian geo & 19 & 2 & 9.9 & 9.7 & +9.5 & 9.5 & 0.2 & 0.2 & 0 \\
+ & PyMC-Marketing product & 9 & 1 & 10.2 & 17.2 & +9.8 & 18.8 & 0.4 & 0.4 & 0 \\
+ & Meridian per-product geo & 7 & 1 & 10.2 & 10.9 & +9.9 & 11.0 & 0.1 & 0.1 & 0 \\
 \midrule
-Google & Meridian national & 13 & 1.7 & 0.4 & +0.5 & 1.1 & 1.1 & 15 \\
- & PyMC-Marketing national & 13 & 1.7 & 8.6 & $-$1.7 & 2.9 & 2.9 & 85 \\
- & Robyn national & 30 & 1.9 & 15.9 & $-$3.1 & 5.4 & 5.4 & 93 \\
- & PyMC-Marketing geo & 26 & 2.1 & 11.1 & $-$3.6 & 5.5 & 5.5 & 100 \\
- & Meridian per-product & 3 & 2.1 & 0.8 & +1.2 & 0.9 & 0.9 & 0 \\
+Google & Meridian national & 13 & 3 & 1.6 & 0.5 & +0.4 & 0.9 & 1.3 & 1.3 & 20 \\
+ & PyMC-Marketing national & 13 & 2 & 1.7 & 8.5 & $-$1.7 & 3.5 & 3.3 & 3.3 & 84 \\
+ & Robyn national & 30 & 3 & 1.9 & 17.2 & $-$3.1 & 27.8 & 5.3 & 5.3 & 93 \\
+ & PyMC-Marketing geo & 26 & 3 & 2.0 & 12.1 & $-$3.1 & 18.5 & 5.1 & 5.1 & 100 \\
+ & Meridian per-product & 3 & 1 & 2.1 & 0.8 & +1.2 & 1.5 & 0.9 & 0.9 & 0 \\
 \midrule
-Meta & Meridian national & 5 & 40.3 & 3.2 & $-$2.3 & 29.7 & 30.0 & 60 \\
- & Robyn national & 30 & 39.7 & 17.8 & +8.9 & 22.0 & 22.1 & 30 \\
- & PyMC-Marketing geo & 30 & 39.7 & 19.5 & $-$0.6 & 27.5 & 28.6 & 50 \\
+Meta & Meridian national & 5 & 1 & 40.3 & 3.2 & $-$2.3 & 1.1 & 29.7 & 30.0 & 60 \\
+ & Robyn national & 30 & 3 & 38.7 & 22.8 & +8.7 & 21.1 & 21.5 & 21.6 & 30 \\
+ & PyMC-Marketing geo & 30 & 3 & 38.7 & 19.3 & +1.4 & 13.9 & 27.0 & 27.1 & 50 \\
 \bottomrule
 \end{tabular}

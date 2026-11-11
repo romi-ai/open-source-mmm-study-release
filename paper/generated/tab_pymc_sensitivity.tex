@@ -1,0 +1,19 @@
+\begin{tabular}{lrlcrrrrrrrrrcr}
+\toprule
+ & & & & \multicolumn{3}{c}{Estimated share} & & \multicolumn{2}{c}{Contrib.\ err.} & & \multicolumn{3}{c}{Allocation} & \\
+\cmidrule(lr){5-7}\cmidrule(lr){9-10}\cmidrule(lr){12-14}
+Data and model & True & Setting & Accepted & Median & Change & Both accepted & Bias (pts) & pts of sales & \% of media & Misalloc. & Estimated & Realized & Worse & Bend \\
+\midrule
+Google media16, national & 41 & Default prior & 5 of 10 & 127 & -- & -- & +87.0 & 88.2 & 218 & 24.2 & +11.1 & $-$1.2 & 9 of 10 & 0.60 \\
+ &  & Spend-share prior & 7 of 10 & 123 & $-$2.7 {\scriptsize [$-$6.7, +0.6]} & $-$4.2 (5) & +82.9 & 84.2 & 209 & 24.4 & +10.8 & $-$1.2 & 9 of 10 & 0.59 \\
+\midrule
+PyMC Labs media16, national & 61 & Default prior & 7 of 10 & 65 & -- & -- & +3.0 & 19.8 & 33 & 16.0 & +14.2 & +6.5 & 0 of 10 & 0.76 \\
+ &  & Spend-share prior & 8 of 10 & 65 & $-$0.2 {\scriptsize [$-$0.8, +37.6]} & $-$0.3 (7) & +4.3 & 19.6 & 32 & 16.1 & +14.0 & +6.5 & 0 of 10 & 0.75 \\
+\midrule
+Meta reference, national & 9 & Default prior & 0 of 10 & 154 & -- & -- & +145.1 & 145.1 & 1601 & 46.7 & +5.3 & $-$2.4 & 9 of 10 & 0.25 \\
+ &  & Spend-share prior & 0 of 10 & 92 & $-$50.5 {\scriptsize [$-$102.7, $-$4.2]} & none & +83.1 & 83.1 & 927 & 40.7 & +5.8 & $-$2.8 & 8 of 10 & 0.30 \\
+\midrule
+Google reference, geographic & 41 & Shared across geographies & 7 of 10 & 22 & -- & -- & $-$17.3 & 19.6 & 49 & 19.8 & +10.1 & $-$2.6 & 10 of 10 & 1.00 \\
+ &  & Per geography & 4 of 10 & 38 & +16.6 {\scriptsize [+11.0, +33.6]} & +13.3 (2) & $-$2.5 & 14.0 & 34 & 17.0 & +5.7 & $-$1.4 & 8 of 10 & 0.77 \\
+\bottomrule
+\end{tabular}

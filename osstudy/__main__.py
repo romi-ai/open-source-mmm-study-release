@@ -23,6 +23,12 @@
                               the sensitivity analyses of decisions.md D16 (osstudy/sensitivity.py), in their
                               own results trees; the frozen results are never touched (s4-eval: Robyn
                               reference fits with 10,000 iterations per trial, seeds 1 to N)
+    revision run|status|prior-check|prior-baseline|verify-baseline|prior-predictive|seeds|prior-variants|pymc|pymc-verify
+    revision dev --cell CELL --dataset DATASET [--variant V] [--set k=v ...] [--quick]
+                              the analyses of the revision after the referee review (decisions.md D37 to
+                              D39, osstudy/revision.py), in their own results trees under their own
+                              10-hour cap; `run` does everything in the recorded order and is resumable
+                              (the tables: scripts/revision_report.py)
 """
 from __future__ import annotations
 
@@ -190,6 +196,29 @@ def cmd_sensitivity(args):
             print(f'wrote {p}')
 
 
+def cmd_revision(args):
+    from . import revision
+    log = lambda m: print(m, flush=True)
+    if args.analysis == 'dev':
+        if not args.cell or not args.dataset:
+            sys.exit('revision dev needs --cell and --dataset')
+        settings = {}
+        for kv in args.set:
+            k, _, v = kv.partition('=')
+            try:
+                settings[k] = json.loads(v)
+            except json.JSONDecodeError:
+                settings[k] = v
+        res = revision.run_dev(args.cell, args.dataset, args.variant, settings, args.quick, log)
+        if res is not None:
+            print(json.dumps({k: res['run'][k] for k in ('status', 'error', 'runtime_s', 'attempt_id')}, indent=1))
+    else:
+        {'run': revision.run_all, 'status': revision.status, 'prior-check': revision.run_prior_check,
+         'prior-baseline': lambda log: revision.run_prior_setting(revision.BASELINE, log), 'verify-baseline': revision.verify_baseline,
+         'prior-predictive': revision.run_prior_predictive, 'seeds': revision.run_seeds,
+         'prior-variants': revision.run_prior_variants, 'pymc': revision.run_pymc, 'pymc-verify': revision.run_pymc_verify}[args.analysis](log)
+
+
 def cmd_lock(args):
     from .freeze import write_locks
     for p in write_locks(load()):
@@ -219,10 +248,18 @@ def main(argv=None):
     sv = sub.add_parser('sensitivity')
     sv.add_argument('analysis', choices=('s1-eval', 's1-screen', 's2-eval', 's3-eval', 's4-eval', 'practitioner', 's5-alloc', 'report'))
     sv.add_argument('--seeds', type=int, default=None, help='s4-eval: evaluation seeds 1 to N (default: all ten)')
+    rv = sub.add_parser('revision')
+    rv.add_argument('analysis', choices=('run', 'status', 'prior-check', 'prior-baseline', 'verify-baseline', 'prior-predictive', 'seeds',
+                                         'prior-variants', 'pymc', 'pymc-verify', 'dev'))
+    rv.add_argument('--cell')
+    rv.add_argument('--dataset')
+    rv.add_argument('--variant', default='base')
+    rv.add_argument('--set', action='append', default=[], help='dev: an adapter setting, k=v (v as JSON)')
+    rv.add_argument('--quick', action='store_true', help='dev: the adapters\' short-chain mode')
     args = ap.parse_args(argv)
     {'generate': cmd_generate, 'audit': cmd_audit, 'fit': cmd_fit, 'screen': cmd_screen, 'repair': cmd_repair, 'status': cmd_status,
      'freeze': cmd_freeze, 'evaluate': cmd_evaluate, 'score': cmd_score, 'report': cmd_report, 'lock': cmd_lock,
-     'sensitivity': cmd_sensitivity}[args.cmd](args)
+     'sensitivity': cmd_sensitivity, 'revision': cmd_revision}[args.cmd](args)
 
 
 if __name__ == '__main__':

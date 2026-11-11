@@ -140,7 +140,8 @@ def run_fit(fit: Fit, study: Study | None = None, kind: str = 'fit', note: str |
     `store=False` the result is kept with the attempt only and does not become the fit's result
     (development attempts on candidate settings). A fit of a settings variant other than 'base'
     passes the variant's settings to the adapter through OSSTUDY_SET, which the adapter merges into
-    its settings and records (under the key `development_overrides`, the mechanism's name)."""
+    its settings and records (under the key `development_overrides`, the mechanism's name); an
+    OSSTUDY_SET in `extra_env` is merged over the variant's settings."""
     study = study or load()
     ex = study.execution
     attempt_id = uuid.uuid4().hex
@@ -151,8 +152,10 @@ def run_fit(fit: Fit, study: Study | None = None, kind: str = 'fit', note: str |
     cmd = [python, '-m', f'osstudy.engines.{fit.cell.platform}', fit.cell.configuration, fit.dataset.key, str(output)]
     variant = study.variant_settings(fit.cell.platform, fit.variant)
     chains = study.engine_settings(fit.cell.platform).get('chains')
+    extra_env = dict(extra_env or {})
+    overrides = {**variant, **json.loads(extra_env.pop('OSSTUDY_SET', '{}'))}      # a caller's overrides on top of the variant's (D39)
     env = child_env(OSSTUDY_CONFIG=study.path, **({'OSSTUDY_CHAINS': chains} if chains is not None else {}),   # else the adapter's own default
-                    **({'OSSTUDY_SET': json.dumps(variant)} if variant else {}), **(extra_env or {}))
+                    **({'OSSTUDY_SET': json.dumps(overrides)} if overrides else {}), **extra_env)
     deadline = float(ex['timeout_min']) * 60.0
     mem_limit = float(ex['memory_stop_gib']) * 2 ** 30
     power = power_source()

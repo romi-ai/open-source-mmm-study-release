@@ -1,0 +1,54 @@
+\begin{tabular}{lllcrrrrrrrrr}
+\toprule
+ &  &  &  & \multicolumn{2}{c}{Contribution error} & \multicolumn{2}{c}{Media bias} & & & & & \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Data & Platform & Model & Acc. & \% media & pts sales & \% media & pts sales & Misalloc. & ROI err. & Cover. & Test MAPE & Regret \\
+\midrule
+PyMC Labs Reference & Meridian & geo & 9/10 & 11 & 6.6 & +2 & +1.3 & 5 & 6 & 50 & --\textsuperscript{f} & 0.1 \\
+ &  &  &  & {\scriptsize [6, 12]} & {\scriptsize [3.8, 7.7]} & {\scriptsize [$-$5, +5]} & {\scriptsize [$-$3.4, +2.9]} & {\scriptsize [3, 7]} & {\scriptsize [2, 13]} & {\scriptsize [38, 62]} &  & {\scriptsize [0.0, 1.0]} \\
+ & PyMC-Marketing & national & 8/10 & 23 & 14.2 & $-$8 & $-$4.6 & 13 & 21 & 69 & 4.3 & 0.4 \\
+ &  &  &  & {\scriptsize [14, 32]} & {\scriptsize [8.7, 19.3]} & {\scriptsize [$-$20, $-$2]} & {\scriptsize [$-$12.7, $-$1.0]} & {\scriptsize [7, 15]} & {\scriptsize [18, 34]} & {\scriptsize [25, 88]} & {\scriptsize [2.7, 5.7]} & {\scriptsize [0.1, 1.1]} \\
+ & Robyn & national & 10/10 & 68 & 41.6 & $-$68 & $-$41.6 & 17 & 69 & -- & 8.8 & 1.0 \\
+ &  &  &  & {\scriptsize [58, 75]} & {\scriptsize [35.7, 45.1]} & {\scriptsize [$-$75, $-$56]} & {\scriptsize [$-$45.1, $-$34.2]} & {\scriptsize [11, 24]} & {\scriptsize [54, 81]} &  & {\scriptsize [5.0, 16.1]} & {\scriptsize [0.1, 4.5]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 28 &  &  &  &  \\
+\midrule
+Google Reference & Meridian & national & 2/10 & 48 & 20.0 & $-$41 & $-$17.1 & 14 & 47 & 88 & --\textsuperscript{f} & 0.8 \\
+ &  &  &  & {\scriptsize [42, 53]} & {\scriptsize [18.1, 21.9]} & {\scriptsize [$-$53, $-$29]} & {\scriptsize [$-$21.9, $-$12.3]} & {\scriptsize [10, 19]} & {\scriptsize [43, 51]} & {\scriptsize [75, 100]} &  & {\scriptsize [0.7, 0.9]} \\
+ & PyMC-Marketing & geo & 7/10 & 48 & 19.5 & $-$45 & $-$16.6 & 19 & 46 & 50 & 6.6 & 3.3 \\
+ &  &  &  & {\scriptsize [36, 59]} & {\scriptsize [12.6, 23.1]} & {\scriptsize [$-$53, $-$32]} & {\scriptsize [$-$23.1, $-$11.1]} & {\scriptsize [10, 21]} & {\scriptsize [20, 58]} & {\scriptsize [12, 75]} & {\scriptsize [5.3, 9.2]} & {\scriptsize [2.6, 8.7]} \\
+ & Robyn & national & 10/10 & 59 & 24.8 & $-$49 & $-$20.3 & 35 & 58 & -- & 7.6 & 6.0 \\
+ &  &  &  & {\scriptsize [30, 85]} & {\scriptsize [11.4, 35.2]} & {\scriptsize [$-$85, $-$2]} & {\scriptsize [$-$35.2, $-$0.6]} & {\scriptsize [15, 62]} & {\scriptsize [21, 95]} &  & {\scriptsize [5.7, 10.0]} & {\scriptsize [2.5, 7.4]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 14 &  &  &  &  \\
+\midrule
+Meta Reference & Meridian & national & 5/10 & 221 & 19.3 & +221 & +19.3 & 42 & 640 & 50 & --\textsuperscript{f} & 29.7 \\
+ &  &  &  & {\scriptsize [131, 273]} & {\scriptsize [11.7, 25.1]} & {\scriptsize [+131, +273]} & {\scriptsize [+11.7, +25.1]} & {\scriptsize [39, 44]} & {\scriptsize [516, 713]} & {\scriptsize [38, 75]} &  & {\scriptsize [26.5, 34.9]} \\
+ & PyMC-Marketing & geo & 10/10 & 95 & 8.7 & +39 & +3.6 & 45 & 362 & 38 & 1.5 & 26.7 \\
+ &  &  &  & {\scriptsize [73, 118]} & {\scriptsize [6.7, 10.8]} & {\scriptsize [+31, +50]} & {\scriptsize [+2.9, +4.5]} & {\scriptsize [37, 53]} & {\scriptsize [302, 465]} & {\scriptsize [25, 38]} & {\scriptsize [1.0, 1.7]} & {\scriptsize [18.0, 41.4]} \\
+ & Robyn & national & 10/10 & 89 & 8.1 & $-$76 & $-$6.9 & 36 & 100 & -- & 1.8 & 22.7 \\
+ &  &  &  & {\scriptsize [49, 238]} & {\scriptsize [4.5, 21.8]} & {\scriptsize [$-$90, +237]} & {\scriptsize [$-$8.4, +21.6]} & {\scriptsize [16, 72]} & {\scriptsize [73, 426]} &  & {\scriptsize [1.3, 2.6]} & {\scriptsize [8.1, 50.3]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 39 &  &  &  &  \\
+\midrule
+PyMC Labs Geo16 & Meridian & national & 9/10 & 50 & 31.2 & $-$40 & $-$24.6 & 26 & 56 & 50 & --\textsuperscript{f} & 0.3 \\
+ &  &  &  & {\scriptsize [23, 61]} & {\scriptsize [13.9, 37.7]} & {\scriptsize [$-$61, +6]} & {\scriptsize [$-$37.7, +3.5]} & {\scriptsize [11, 32]} & {\scriptsize [19, 70]} & {\scriptsize [25, 88]} &  & {\scriptsize [0.1, 2.6]} \\
+ & PyMC-Marketing & national & 7/10 & 24 & 14.7 & $-$9 & $-$5.6 & 11 & 24 & 75 & 3.4 & 0.3 \\
+ &  &  &  & {\scriptsize [16, 37]} & {\scriptsize [9.8, 22.8]} & {\scriptsize [$-$14, $-$3]} & {\scriptsize [$-$9.0, $-$1.9]} & {\scriptsize [7, 20]} & {\scriptsize [11, 48]} & {\scriptsize [38, 88]} & {\scriptsize [1.9, 9.0]} & {\scriptsize [0.1, 1.0]} \\
+ & Robyn & national & 10/10 & 66 & 40.6 & $-$66 & $-$40.6 & 19 & 68 & -- & 15.6 & 1.0 \\
+ &  &  &  & {\scriptsize [53, 91]} & {\scriptsize [33.0, 56.1]} & {\scriptsize [$-$91, $-$51]} & {\scriptsize [$-$56.1, $-$31.4]} & {\scriptsize [13, 27]} & {\scriptsize [56, 94]} &  & {\scriptsize [4.4, 24.8]} & {\scriptsize [0.2, 3.6]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 30 &  &  &  &  \\
+\midrule
+Google Geo16 & Meridian & national & 2/10 & 50 & 22.1 & $-$49 & $-$21.9 & 12 & 47 & 75 & --\textsuperscript{f} & 1.4 \\
+ &  &  &  & {\scriptsize [37, 63]} & {\scriptsize [14.5, 29.8]} & {\scriptsize [$-$63, $-$36]} & {\scriptsize [$-$29.8, $-$14.1]} & {\scriptsize [11, 13]} & {\scriptsize [34, 59]} & {\scriptsize [62, 88]} &  & {\scriptsize [0.5, 2.3]} \\
+ & PyMC-Marketing & geo & 9/10 & 62 & 25.8 & $-$62 & $-$25.8 & 29 & 65 & 12 & 6.5 & 6.3 \\
+ &  &  &  & {\scriptsize [53, 83]} & {\scriptsize [21.0, 37.0]} & {\scriptsize [$-$83, $-$51]} & {\scriptsize [$-$37.0, $-$20.3]} & {\scriptsize [19, 36]} & {\scriptsize [53, 82]} & {\scriptsize [0, 38]} & {\scriptsize [5.3, 10.2]} & {\scriptsize [3.0, 8.7]} \\
+ & Robyn & national & 10/10 & 76 & 31.0 & $-$72 & $-$29.7 & 39 & 77 & -- & 7.3 & 4.0 \\
+ &  &  &  & {\scriptsize [51, 93]} & {\scriptsize [20.9, 37.9]} & {\scriptsize [$-$82, $-$23]} & {\scriptsize [$-$37.9, $-$9.1]} & {\scriptsize [22, 56]} & {\scriptsize [46, 100]} &  & {\scriptsize [5.1, 10.0]} & {\scriptsize [1.4, 8.9]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 16 &  &  &  &  \\
+\midrule
+Meta Geo16 & Meridian & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+ & PyMC-Marketing & geo & 10/10 & 84 & 7.7 & +25 & +2.3 & 41 & 282 & 25 & 1.0 & 17.5 \\
+ &  &  &  & {\scriptsize [66, 114]} & {\scriptsize [6.1, 10.5]} & {\scriptsize [+20, +35]} & {\scriptsize [+1.9, +3.2]} & {\scriptsize [34, 52]} & {\scriptsize [228, 481]} & {\scriptsize [25, 50]} & {\scriptsize [0.7, 1.2]} & {\scriptsize [13.2, 40.4]} \\
+ & Robyn & national & 10/10 & 93 & 8.5 & $-$64 & $-$5.9 & 42 & 95 & -- & 2.1 & 22.5 \\
+ &  &  &  & {\scriptsize [87, 195]} & {\scriptsize [8.1, 17.8]} & {\scriptsize [$-$90, +141]} & {\scriptsize [$-$8.3, +12.8]} & {\scriptsize [21, 57]} & {\scriptsize [86, 100]} &  & {\scriptsize [1.0, 2.8]} & {\scriptsize [5.5, 45.5]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 39 &  &  &  &  \\
+\bottomrule
+\end{tabular}

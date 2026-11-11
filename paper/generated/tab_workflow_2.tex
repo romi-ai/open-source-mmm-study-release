@@ -1,0 +1,45 @@
+\begin{tabular}{lllcrrrrrrrrr}
+\toprule
+ &  &  &  & \multicolumn{2}{c}{Contribution error} & \multicolumn{2}{c}{Media bias} & & & & & \\
+\cmidrule(lr){5-6}\cmidrule(lr){7-8}
+Data & Platform & Model & Acc. & \% media & pts sales & \% media & pts sales & Misalloc. & ROI err. & Cover. & Test MAPE & Regret \\
+\midrule
+PyMC Labs Media16 & Meridian & geo & 10/10 & 10 & 6.3 & +2 & +1.5 & 5 & 9 & 69 & --\textsuperscript{f} & 0.4 \\
+ &  &  &  & {\scriptsize [8, 16]} & {\scriptsize [4.9, 9.7]} & {\scriptsize [$-$2, +7]} & {\scriptsize [$-$1.1, +4.3]} & {\scriptsize [3, 8]} & {\scriptsize [5, 15]} & {\scriptsize [56, 75]} &  & {\scriptsize [0.2, 0.9]} \\
+ & PyMC-Marketing & national & 7/10 & 32 & 19.5 & +7 & +4.2 & 16 & 25 & 88 & 5.9 & 1.9 \\
+ &  &  &  & {\scriptsize [20, 42]} & {\scriptsize [12.4, 25.5]} & {\scriptsize [$-$9, +18]} & {\scriptsize [$-$5.4, +10.8]} & {\scriptsize [10, 20]} & {\scriptsize [14, 33]} & {\scriptsize [75, 94]} & {\scriptsize [2.1, 9.4]} & {\scriptsize [0.7, 4.3]} \\
+ & Robyn & national & 10/10 & 60 & 37.3 & $-$60 & $-$36.6 & 30 & 61 & -- & 5.2 & 4.8 \\
+ &  &  &  & {\scriptsize [50, 74]} & {\scriptsize [30.4, 46.0]} & {\scriptsize [$-$70, $-$44]} & {\scriptsize [$-$43.5, $-$26.6]} & {\scriptsize [20, 40]} & {\scriptsize [42, 81]} &  & {\scriptsize [2.9, 23.1]} & {\scriptsize [2.9, 12.2]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 31 &  &  &  &  \\
+\midrule
+Google Media16 & Meridian & national & 9/10 & 56 & 21.7 & $-$56 & $-$21.7 & 15 & 54 & 75 & --\textsuperscript{f} & 1.7 \\
+ &  &  &  & {\scriptsize [39, 64]} & {\scriptsize [15.5, 25.9]} & {\scriptsize [$-$64, $-$38]} & {\scriptsize [$-$25.9, $-$15.4]} & {\scriptsize [9, 17]} & {\scriptsize [34, 63]} & {\scriptsize [56, 94]} &  & {\scriptsize [0.6, 3.0]} \\
+ & PyMC-Marketing & geo & 10/10 & 42 & 17.1 & $-$12 & $-$4.4 & 21 & 38 & 72 & 7.2 & 5.9 \\
+ &  &  &  & {\scriptsize [34, 54]} & {\scriptsize [12.6, 21.6]} & {\scriptsize [$-$34, +4]} & {\scriptsize [$-$15.3, +1.5]} & {\scriptsize [16, 27]} & {\scriptsize [27, 47]} & {\scriptsize [44, 81]} & {\scriptsize [4.4, 9.8]} & {\scriptsize [4.4, 8.3]} \\
+ & Robyn & national & 10/10 & 79 & 31.6 & $-$34 & $-$12.8 & 48 & 100 & -- & 7.6 & 5.8 \\
+ &  &  &  & {\scriptsize [57, 125]} & {\scriptsize [25.0, 49.3]} & {\scriptsize [$-$70, +38]} & {\scriptsize [$-$31.5, +15.0]} & {\scriptsize [29, 57]} & {\scriptsize [58, 100]} &  & {\scriptsize [4.9, 11.0]} & {\scriptsize [4.0, 8.8]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 15 &  &  &  &  \\
+\midrule
+Meta Media16 & Meridian & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+ & PyMC-Marketing & geo & 10/10 & 107 & 8.7 & +53 & +4.2 & 47 & 300 & 41 & 1.2 & 36.9 \\
+ &  &  &  & {\scriptsize [99, 110]} & {\scriptsize [7.8, 8.8]} & {\scriptsize [+41, +63]} & {\scriptsize [+3.3, +5.1]} & {\scriptsize [45, 49]} & {\scriptsize [256, 367]} & {\scriptsize [38, 50]} & {\scriptsize [0.9, 1.7]} & {\scriptsize [15.6, 43.5]} \\
+ & Robyn & national & 10/10 & 297 & 23.6 & +207 & +16.5 & 56 & 127 & -- & 3.6 & 19.4 \\
+ &  &  &  & {\scriptsize [93, 472]} & {\scriptsize [7.4, 37.4]} & {\scriptsize [$-$78, +413]} & {\scriptsize [$-$6.4, +32.8]} & {\scriptsize [38, 82]} & {\scriptsize [100, 427]} &  & {\scriptsize [1.0, 4.9]} & {\scriptsize [1.7, 38.9]} \\
+ & \textit{Spend shares} &  &  &  &  &  &  & 35 &  &  &  &  \\
+\midrule
+PyMC Labs Product & Meridian & per-product geo & 7/10 & 8 & 4.7 & $-$1 & $-$0.9 & 4 & 6 & 46 & --\textsuperscript{f} & 0.1 \\
+ &  &  &  & {\scriptsize [7, 9]} & {\scriptsize [3.9, 5.8]} & {\scriptsize [$-$2, +3]} & {\scriptsize [$-$1.2, +1.7]} & {\scriptsize [3, 5]} & {\scriptsize [5, 8]} & {\scriptsize [46, 58]} &  & {\scriptsize [0.1, 0.2]} \\
+ & PyMC-Marketing & product & 9/10 & 19 & 11.7 & $-$8 & $-$4.6 & 9 & 17 & 75 & 3.6 & 0.4 \\
+ &  &  &  & {\scriptsize [17, 28]} & {\scriptsize [10.1, 16.8]} & {\scriptsize [$-$12, +7]} & {\scriptsize [$-$7.6, +4.2]} & {\scriptsize [9, 11]} & {\scriptsize [13, 19]} & {\scriptsize [62, 83]} & {\scriptsize [3.1, 7.5]} & {\scriptsize [0.2, 0.9]} \\
+ & Robyn & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+\midrule
+Google Product & Meridian & per-product & 3/10 & 42 & 17.3 & $-$40 & $-$16.2 & 14 & 34 & 88 & --\textsuperscript{f} & 0.9 \\
+ &  &  &  & {\scriptsize [34, 61]} & {\scriptsize [13.7, 24.7]} & {\scriptsize [$-$61, $-$32]} & {\scriptsize [$-$24.7, $-$12.8]} & {\scriptsize [10, 19]} & {\scriptsize [33, 58]} & {\scriptsize [62, 100]} &  & {\scriptsize [0.9, 1.1]} \\
+ & PyMC-Marketing & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+ & Robyn & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+\midrule
+Meta Product & Meridian & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+ & PyMC-Marketing & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+ & Robyn & \multicolumn{11}{l}{\textit{no admitted configuration}} \\
+\bottomrule
+\end{tabular}
