@@ -722,13 +722,19 @@ def numbers_pymc_sensitivity(d: dict) -> dict:
     n['pmGeoRuntimeBase'] = num(f[(f['cell'] == 'google/reference/pymc/geo') & (f['setting'] == 'shared_shape')]['runtime_min'].median(), 1)
     n['pmFits'] = int(f['setting'].isin(['spend_share', 'per_cell']).sum()) + 7      # the variants and the seven new default-prior fits on Meta data
     assert n['pmFits'] == 47
-    # Monte Carlo error of the scored totals, summed over the channels, in points of sales (stored by every new fit)
-    g = f[(f['cell'] == 'google/media16/pymc/national') & (f['setting'] == 'spend_share')]['mcse_channels_pts_sales']
+    # Monte Carlo standard error of the estimated total media effect, in points of sales (stored by every new fit). The text sets
+    # it beside changes in the estimated share, which is that total; the error summed over the channels (Section 6.11's measure,
+    # mcse_channels_pts_sales) bounds the error of the contribution error instead (decisions.md D46).
+    gs = f[(f['cell'] == 'google/media16/pymc/national') & (f['setting'] == 'spend_share')].set_index('dataset')
+    g = gs['mcse_total_pts_sales']
     assert g.notna().all()
     n['pmGoogleNatMcseLo'], n['pmGoogleNatMcseHi'] = num(g.min(), 1), num(g.max(), 1)
+    change = gs['estimated_share'] - f[(f['cell'] == 'google/media16/pymc/national') & (f['setting'] == 'default')].set_index('dataset')['estimated_share']
+    assert len(change) == 10 and change.notna().all() and (change != 0).all()
+    n['pmGoogleNatSpendShareDown'] = int((change < 0).sum())
     geo = f[(f['cell'] == 'google/reference/pymc/geo') & (f['setting'] == 'per_cell')]
-    assert geo['mcse_channels_pts_sales'].notna().all()
-    n['pmGeoMcseMedian'], n['pmGeoMcseMax'] = num(geo['mcse_channels_pts_sales'].median(), 1), num(geo['mcse_channels_pts_sales'].max(), 1)
+    assert geo['mcse_total_pts_sales'].notna().all()
+    n['pmGeoMcseMedian'], n['pmGeoMcseMax'] = num(geo['mcse_total_pts_sales'].median(), 1), num(geo['mcse_total_pts_sales'].max(), 1)
     n['pmGoogleGeoPerGeoBiasLo'], n['pmGoogleGeoPerGeoBiasHi'] = num(geo['train_media_err'].min(), 1, True), num(geo['train_media_err'].max(), 1, True)
     per = d['ssbase'].groupby('dataset')['spend_vs_truth'].median()
     for s, name in (('shared_shape', 'Shared'), ('per_cell', 'PerGeo')):

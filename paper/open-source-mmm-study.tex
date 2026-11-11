@@ -1503,7 +1503,7 @@ more, and it overstates it more often.
 For accepted fits the Monte Carlo error is thus typically under half a point of sales. The
 differences between platforms that the paper reports are mostly several points, and the fitting
 seeds of Section~\ref{sec:seeds} show the same thing directly: in every cell except
-PyMC-Marketing's national model on Meta data, which did not converge, a Bayesian estimate ranged over a median of \seedBayesWithinLo{} to \seedBayesWithinHi{} points of sales
+PyMC-Marketing's national model on Meta data, which did not converge, the contribution error of a Bayesian fit ranged over a median of \seedBayesWithinLo{} to \seedBayesWithinHi{} points of sales
 across five seeds.
 
 \subsection{PyMC-Marketing's effect prior and geographic pooling}
@@ -1519,7 +1519,13 @@ were seen). Each tries one alternative, the one the package itself documents. Ev
 allocation columns of Table~\ref{tab:pymcsens} cover all 10 fits of a row, where
 Table~\ref{tab:alloc} covers accepted fits only.
 
-\begin{table}[t]
+% Table 17 takes a landscape page, set after the current page, so that its type stays legible; its
+% number is reserved here.
+\refstepcounter{table}\edef\pymcsenstablenumber{\thetable}%
+\afterpage{%
+\begin{landscape}
+\begin{table}[p]
+\renewcommand{\thetable}{\pymcsenstablenumber}\renewcommand{\theHtable}{pymcsens.1}\addtocounter{table}{-1}%
 \centering
 \tablesize
 \caption{PyMC-Marketing under one alternative to each of two settings, ten evaluation datasets per
@@ -1532,8 +1538,10 @@ than the existing one.
 Bend as in Table~\ref{tab:curvature} (1: a straight line; median over the fits). Fits are scored
 whatever their verdict; Accepted counts those that met the strict standard.}
 \label{tab:pymcsens}
-\begin{adjustbox}{max width=\textwidth}\input{generated/tab_pymc_sensitivity.tex}\end{adjustbox}
+\begin{adjustbox}{max width=\linewidth, max totalheight=0.82\textheight}\input{generated/tab_pymc_sensitivity.tex}\end{adjustbox}
 \end{table}
+\end{landscape}
+}
 
 \paragraph{The effect prior scaled by spend share.}
 By default each channel's saturation amplitude has a HalfNormal prior with a scale of 2. The
@@ -1563,9 +1571,10 @@ Section~\ref{sec:seeds} and seven new ones.
   crediting by spend share gives \pmGoogleMediaSpendBaseline. The plans did worse than the
   existing one in \pmGoogleNatSpendWorse{} of the 10 fits under both priors.
   The strict standard was met by \pmGoogleNatSpendAccepted{} fits, against
-  \pmGoogleNatDefaultAccepted. The Monte Carlo error of the totals under the alternative, summed
-  over the channels, was \pmGoogleNatMcseLo{} to \pmGoogleNatMcseHi{} points of sales per fit,
-  about the size of the change, so the change may be sampling noise.
+  \pmGoogleNatDefaultAccepted. The share fell on \pmGoogleNatSpendShareDown{} of the 10 datasets.
+  The Monte Carlo error of the estimated total under the alternative was \pmGoogleNatMcseLo{} to
+  \pmGoogleNatMcseHi{} points of sales per fit; the frozen fits' draws were not stored, so the
+  error of the change cannot be computed.
 \item \emph{PyMC Labs data (true share \pmPymclabsNatTrue\%).} On nine datasets the estimated
   share moved by at most \pmPymclabsRestShareMove{} points of sales and the misallocation by at
   most \pmPymclabsRestMisallocMove{} points. On the tenth, whose frozen fit was already rejected,
@@ -1623,7 +1632,7 @@ finding~11, whose curve shapes had been seen; their scored totals had not been s
   median of \pmGeoRuntime{} minutes against \pmGeoRuntimeBase.
 \end{itemize}
 Three limits apply. First, most of the per-geography fits failed the strict checks. Monte Carlo
-error does not account for their difference from the frozen fits: summed over the channels it had
+error does not account for their difference from the frozen fits: that of the estimated total had
 a median of \pmGeoMcseMedian{} points of sales and a maximum of \pmGeoMcseMax, where the
 estimated share rose by \pmGoogleGeoPerGeoShareDiffLo{} to \pmGoogleGeoPerGeoShareDiffHi{} points.
 The divergent transitions remain a caveat, because they can bias an estimate. Only
@@ -2564,6 +2573,12 @@ decision log; the second was recorded before any of its fits ran. Neither change
     warning sign, which the estimated gain as a percentage of the model's own estimate does not
     support, and it gives the number of configurations in which Meridian's estimate exceeded its
     realized gain.
+  \item Corrected after a review of the revised paper: Section~\ref{sec:mcerror} called the
+    range of the contribution error across fitting seeds the range of an estimate;
+    Section~\ref{sec:pymcsens} set changes in the estimated share beside the Monte Carlo error
+    summed over the channels, and now gives the error of the estimated total, without the
+    statement that the change on Google data may be sampling noise, which those numbers did not
+    support; and Table~\ref{tab:pymcsens} is set on a landscape page so that it can be read.
   \item Not done: the review also proposed sending the configurations to the platforms'
     maintainers before publication, a shorter main text, moving the comparisons over more seeds
     into the main text, a change to the abstract's ``closer than an estimate of zero'', and a test
