@@ -1,7 +1,7 @@
 """The true marginal returns of the channels at the existing plan, per evaluation dataset and product.
 
-Why the achievable reallocation gain is small on Google's data and large on Meta's (finding 6 and the
-Generators paragraph of the paper's Limitations): a plan is close to the best plan the bounds allow when
+Why the achievable reallocation gain is small on Google's data and large on Meta's (the paper's finding on
+reallocation gains and the Generators paragraph of its Limitations): a plan is close to the best plan the bounds allow when
 the channels' true marginal returns at the existing spend are nearly equal, and the optimum sits at the
 bounds when the true response is nearly linear. For every evaluation dataset and product this computes,
 from the true response alone (osstudy/allocation.py; no model fit is involved):

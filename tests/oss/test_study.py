@@ -1378,3 +1378,112 @@ def test_mcse_matches_arviz():
             "assert abs(a - m) / a < 1e-9, (a, m)")
     proc = subprocess.run([str(ENVS['meridian']), '-c', code], cwd=ROOT, env=child_env(), capture_output=True, text=True)
     assert proc.returncode == 0, proc.stderr[-800:]
+
+
+# ---------------------------------------------------------------- the check of the geographic draws (D66)
+
+def _draws_check():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('pymc_geo_draws_check', ROOT / 'scripts' / 'pymc_geo_draws_check.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def _draws_output(shift=0.0):
+    total = {'product': 'all', 'channel': 'ch01', 'window': 'train', 'contribution': 100.0 + shift, 'lo': 80.0, 'hi': 120.0}
+    cell = {'product': 'all', 'geography': 'geo01', 'channel': 'ch01', 'window': 'train', 'contribution': 40.0 + shift, 'lo': 30.0, 'hi': 50.0}
+    return {'totals': [total], 'cells': [cell]}
+
+
+def test_draws_check_calls_two_outputs_identical_only_when_every_value_is_equal():
+    c = _draws_check()
+    same = c.compare(_draws_output(), _draws_output())
+    assert same['identical'] and same['values'] == 6 and same['max_rel_dev'] == 0.0 and same['max_dev_in_half_widths'] == 0.0
+    off = c.compare(_draws_output(), _draws_output(shift=1e-9))
+    assert not off['identical'] and 0 < off['max_rel_dev'] < 1e-10
+    moved = c.compare(_draws_output(), _draws_output(shift=2.0))
+    assert moved['max_rel_dev'] == pytest.approx(0.02) and moved['max_dev_in_half_widths'] == pytest.approx(0.2)      # 2 of the cell's half-width of 10
+
+
+def test_draws_check_does_not_compare_outputs_keyed_differently():
+    c = _draws_check()
+    other = _draws_output()
+    other['cells'][0]['geography'] = 'geo02'
+    assert c.compare(_draws_output(), other) == {'identical': False, 'same_keys': False, 'values': 0, 'max_rel_dev': None, 'max_dev_in_half_widths': None}
+
+
+def test_draws_check_puts_the_frozen_adapter_files_in_a_copy_of_the_package(tmp_path):
+    """The copy carries the fingerprint of the freeze record; the released files do not."""
+    c = _draws_check()
+    package = c.frozen_package(tmp_path)
+    assert results.adapter_hash('pymc', package / 'osstudy') == '1e9aa04061cd3034' != results.adapter_hash('pymc')
+    assert not (package / 'osstudy' / 'viewer_static').exists()
+
+
+def test_draws_check_runs_differ_in_what_they_name_only():
+    c = _draws_check()
+    assert all(len(r) == 5 and r[4] in ('shared', 'new', 'again', 'off', 'asof') for r in c.RUNS.values())
+    names = list(c.RUNS)
+    assert names.index('geo_cache_new') + 1 == names.index('geo_cache_again')       # the run that fills the cache comes first
+    assert {r[:2] for r in c.RUNS.values()} == {('pymc/geo', 'base'), ('pymc/national', 'repair')}
+
+
+# ---------------------------------------------------------------- D72: the per-capita test of PyMC-Marketing's geographic model
+
+def _per_capita_check():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('pymc_geo_per_capita_check', ROOT / 'scripts' / 'pymc_geo_per_capita_check.py')
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def test_per_capita_check_reads_the_bends_by_the_rule_fixed_before_the_fits():
+    read = _per_capita_check().reading
+    calm = [1.01] * 10
+    assert read([0.94] * 8 + [1.0, 1.0], calm) == 'supported'
+    assert read([0.94] * 7 + [1.0] * 3, calm) == 'unresolved'                 # seven are not eight, and three straight are not eight
+    assert read([1.0] * 5 + [0.98, 1.02, 0.985] + [0.5, 0.5], calm) == 'not supported'
+    assert read([0.97] * 10, calm) == 'unresolved'                             # neither below 0.95 nor within 0.02 of 1
+    assert read([0.5] * 8, calm[:8]) == 'supported'                            # counted out of the ten planned
+    assert read([0.5] * 7, calm[:7]) == 'unresolved'
+    assert read([0.5] * 10, [1.01] * 7 + [1.2, 1.5, float('nan')]) == 'unresolved: chains disagree'
+    assert read([0.5] * 10, [1.01] * 8 + [1.2, 1.5]) == 'supported'            # two fits whose chains disagree are not three
+    with pytest.raises(ValueError):
+        read([0.5] * 11, calm)
+
+
+def test_per_capita_check_runs_no_step_twice_and_no_verification_out_of_place():
+    pc = _per_capita_check()
+    ledger = [{'kind': 'development', 'seconds': 61.0, 'fit': 'verification, per_capita off: google-reference-e02'},
+              {'kind': 'exploration', 'seconds': 70.0, 'fit': 'pymc/geo@google-reference-e01'}]
+    assert not pc.dev_recorded(ledger, 'pymc/geo@google-reference-e01') and not pc.dev_recorded([], 'pymc/geo@google-reference-e01')
+    assert pc.dev_recorded(ledger + [{'kind': 'development', 'seconds': 20.0, 'fit': 'pymc/geo@google-reference-e01'}], 'pymc/geo@google-reference-e01')
+    step = pc.verification_step
+    assert step('before', False, 0) == 'run' and step('after', False, 10) == 'run'
+    assert step('before', True, 10) == 'recorded' and step('after', True, 10) == 'recorded'      # a record is never written twice
+    for when, stored in (('before', 1), ('before', 10), ('after', 0), ('after', 9)):               # not before once a fit is stored, not after until all are
+        with pytest.raises(SystemExit):
+            step(when, False, stored)
+    with pytest.raises(ValueError):
+        step('later', False, 10)
+
+
+def test_per_capita_frame_divides_media_and_kpi_by_each_rows_population(monkeypatch):
+    import os
+    for name in ('JAX_PLATFORMS', 'PYTENSOR_FLAGS', 'XLA_FLAGS'):              # the adapter sets them on import; put them back afterwards
+        monkeypatch.setenv(name, os.environ[name]) if name in os.environ else monkeypatch.delenv(name, raising=False)
+    from osstudy.engines import pymc as eng
+    df = pd.DataFrame({'geography': ['g1', 'g2', 'g1', 'g2'], 'population': [10.0, 40.0, 10.0, 40.0], 'kpi': [100.0, 800.0, 50.0, 400.0]})
+    X = pd.DataFrame({'date': [1, 1, 2, 2], 'geo': ['g1', 'g2', 'g1', 'g2'], 'a': [10.0, 80.0, 20.0, 40.0], 'b': [0.0, 4.0, 5.0, 8.0], 't': [0.0, 0.0, 1.0, 1.0]})
+    before = X.copy()
+    Xp, y, pop = eng._per_capita(X, df, ['a', 'b'])
+    assert Xp['a'].tolist() == [1.0, 2.0, 2.0, 1.0] and Xp['b'].tolist() == [0.0, 0.1, 0.5, 0.2]
+    assert y.tolist() == [10.0, 20.0, 5.0, 10.0] and pop.to_dict() == {'g1': 10.0, 'g2': 40.0}
+    assert Xp[['date', 'geo', 't']].equals(before[['date', 'geo', 't']]) and X.equals(before)       # nothing else moves; the input is not changed
+    inf, nan = float('inf'), float('nan')
+    for bad in ([10.0, 40.0, 11.0, 40.0], [10.0, 0.0, 10.0, 0.0], [-1.0, 40.0, -1.0, 40.0],       # a population that varies, or is not positive,
+                [10.0, 40.0, nan, 40.0], [inf] * 4, [10.0, inf, 10.0, inf]):                       # or is missing in one week, or infinite (D74)
+        with pytest.raises(ValueError):
+            eng._per_capita(X, df.assign(population=bad), ['a', 'b'])

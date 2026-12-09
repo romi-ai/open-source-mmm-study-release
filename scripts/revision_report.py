@@ -492,7 +492,7 @@ def _alloc(study: Study, fit: Fit, res: dict) -> dict:
 
 
 def _bends(res: dict) -> dict:
-    """The bend of the saved response curves, as in finding 11 (sensitivity._curve_bend): its median over the non-zero curves."""
+    """The bend of the saved response curves, as in the paper's finding on straight-line response curves (sensitivity._curve_bend): its median over the non-zero curves."""
     from osstudy import sensitivity
     resp = (res.get('engine') or {}).get('response') or {}
     if resp.get('status') != 'ok':

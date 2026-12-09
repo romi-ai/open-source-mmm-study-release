@@ -37,6 +37,27 @@ scaled by m (scaling_factor1; media_selected_times = the test weeks) against zer
 (scaling_factor0), the outcome counted over the test weeks (selected_times), every earlier week's
 media as observed, the model's own media transformer (fitted scaling); summed over geographies, the
 posterior mean. Checked at the grid's ends against expected_outcome with the window media rewritten.
+
+S8 (decisions.md D50): the settings suggested in the pre-publication review of this configuration,
+behind three settings that are off by default.
+    kpi_type='revenue'               the outcome declared as revenue (no revenue_per_kpi passed;
+                                     Meridian then fills it with ones)
+    media_prior_type='contribution'  Meridian's prior on each channel's share of the outcome, at
+                                     its default, Beta(1, 99)
+    fit_window='training'            the model holds the training weeks only: no held-out week, no
+                                     filled KPI, no holdout_id. The test window's contributions and
+                                     the window-plan response then come from
+                                     Analyzer.incremental_outcome with new_data: the media of the
+                                     last max_lag training weeks and of the test weeks (zero media
+                                     is assumed before them, and no earlier week reaches the window
+                                     through the adstock), the outcome counted over the test weeks.
+                                     No held-out prediction exists (expected_outcome refuses new
+                                     data of another length), so `fitted` has the training weeks
+                                     only and the output says so (`heldout_prediction`).
+With any of them on, the adapter requires 64-bit precision, Meridian 2.1.0's default with JAX and
+what the frozen fits used. A fourth setting, route_check, is for the verification of D50 on a
+model that still holds the test weeks: it computes the response and the test window's
+contributions by both routes and records how far they differ.
 """
 from __future__ import annotations
 
@@ -57,6 +78,9 @@ from ..config import load
 from . import _diag
 
 JOINT_TOLERANCE = 1e-3        # the response's check against the rewritten-media expected outcome (float32 sums)
+S8_TOLERANCE = 1e-9           # S8 (decisions.md D50): the checks of the new_data route, relative; the frozen fits' own
+                              # response checks agree to 2.3e-15 or better, so this allows another order of summation only
+S8_SETTINGS = {'kpi_type': ('non_revenue', 'revenue'), 'media_prior_type': (None, 'contribution'), 'fit_window': (None, 'training')}
 MODES = {'national': 'national-brand', 'geo': 'geo-brand', 'per_product': 'national-product', 'per_product_geo': 'geo-product'}
 
 
@@ -84,7 +108,41 @@ def settings_for(configuration: str) -> dict:
         s['media_history'] = os.environ['OSSTUDY_MERIDIAN_MEDIA_HISTORY']
     if os.environ.get('OSSTUDY_QUICK') == '1':
         s.update(chains=2, adapt=100, burnin=50, keep=100, quick=True)
+    for key, allowed in S8_SETTINGS.items():      # S8 (decisions.md D50)
+        if s.get(key) not in allowed:
+            raise ValueError(f'{key}={s.get(key)!r}: the adapter knows {allowed}')
+    if s.get('fit_window') == 'training':
+        if s.get('kpi_scaling') or s.get('media_history') or s.get('prior_predictive') or s.get('route_check'):
+            raise ValueError('fit_window=training cannot be combined with kpi_scaling, media_history, prior_predictive or route_check')
+        s['holdout'] = 'none: the model is fitted on the training weeks alone (decisions.md D50)'
     return s
+
+
+def _s8(settings: dict) -> bool:
+    """Whether any setting of S8 (decisions.md D50) is on."""
+    return bool(settings.get('kpi_type', 'non_revenue') != 'non_revenue' or settings.get('media_prior_type')
+                or settings.get('fit_window') or settings.get('route_check'))
+
+
+def require_within(dev, what: str) -> float:
+    """S8 (decisions.md D50): a check's relative deviation must be a finite number within
+    S8_TOLERANCE. A deviation that is not a number fails like one that is too large: `dev > limit`
+    alone is false for NaN and would let it through."""
+    if not (isinstance(dev, (int, float)) and np.isfinite(dev) and dev <= S8_TOLERANCE):
+        raise ValueError(f'{what}: relative deviation {dev!r}, not a finite value within {S8_TOLERANCE}')
+    return float(dev)
+
+
+def _require_64_bit() -> dict:
+    """S8 (decisions.md D50): the precision the frozen fits ran in, Meridian 2.1.0's default with the
+    JAX backend. MERIDIAN_ENABLE_JAX_X64 must be unset, so that the default is what applies."""
+    import jax
+    from meridian import backend
+    p = {'jax_enable_x64': bool(jax.config.jax_enable_x64), 'float_dtype': np.dtype(backend.float_dtype).name,
+         'MERIDIAN_ENABLE_JAX_X64': os.environ.get('MERIDIAN_ENABLE_JAX_X64')}
+    if not p['jax_enable_x64'] or p['float_dtype'] != 'float64' or p['MERIDIAN_ENABLE_JAX_X64'] is not None:
+        raise RuntimeError(f'S8 requires Meridian\'s default 64-bit precision with MERIDIAN_ENABLE_JAX_X64 unset: {p}')
+    return p
 
 
 def _cube(df, geos, dates, cols):
@@ -95,12 +153,12 @@ def _cube(df, geos, dates, cols):
     return wide.to_numpy(float).reshape(len(geos), len(dates), len(cols))
 
 
-def _input_data(arrays, geos, times, media_times, channels, controls):
+def _input_data(arrays, geos, times, media_times, channels, controls, kpi_type='non_revenue'):
     import xarray as xr
     from meridian.data import input_data as mdata
     kw = dict(
         kpi=xr.DataArray(arrays['kpi'], dims=['geo', 'time'], coords={'geo': geos, 'time': times}, name='kpi'),
-        kpi_type='non_revenue',
+        kpi_type=kpi_type,
         media=xr.DataArray(arrays['media'], dims=['geo', 'media_time', 'media_channel'],
                            coords={'geo': geos, 'media_time': media_times, 'media_channel': channels}, name='media'),
         media_spend=xr.DataArray(arrays['spend'], dims=['geo', 'time', 'media_channel'],
@@ -125,7 +183,9 @@ def _fit_one(obs, product, settings, timer):
     init_d, train_d, test_d = obs.dates('init'), obs.dates('train'), obs.dates('test')
     if settings.get('media_history') == 'training':      # S3 sensitivity (decisions.md D16): no media before the first training week
         init_d = []
-    model_d = train_d + test_d
+    training_only = settings.get('fit_window') == 'training'      # S8 (decisions.md D50): no held-out week in the model
+    kpi_type = settings.get('kpi_type', 'non_revenue')
+    model_d = train_d if training_only else train_d + test_d
     fmt = lambda ds: [pd.Timestamp(d).strftime('%Y-%m-%d') for d in ds]
     times, media_times = fmt(model_d), fmt(init_d + model_d)
     n_train, n_times, n_geos = len(train_d), len(model_d), len(geos)
@@ -156,7 +216,7 @@ def _fit_one(obs, product, settings, timer):
                     'spend': arrays['spend'][:, :n_train], 'population': arrays['population']}
     if controls:
         train_arrays['controls'] = arrays['controls'][:, :n_train]
-    train_input = _input_data(train_arrays, geos, times[:n_train], media_times[:len(init_d) + n_train], active, controls)
+    train_input = _input_data(train_arrays, geos, times[:n_train], media_times[:len(init_d) + n_train], active, controls, kpi_type)
     try:
         selected = [int(k) for k in np.asarray(mknots.AKS(train_input).automatic_knot_selection().knots).ravel()]
         aks_error = None
@@ -169,16 +229,31 @@ def _fit_one(obs, product, settings, timer):
     scaling, spec_kw = {'kpi_scaling': settings.get('kpi_scaling', 'all weeks')}, {}
     if settings.get('kpi_scaling') == 'training':
         scaling, spec_kw = _training_only_scaling(arrays, n_train, n_geos, n_times)      # S2 sensitivity (decisions.md D16)
-    inp = _input_data(arrays, geos, times, media_times, active, controls)
+    inp = _input_data(arrays, geos, times, media_times, active, controls, kpi_type)
     if settings.get('media_prior'):      # revision (decisions.md D38): the prior's mean and sd of the total media share
         if spec_kw:
             raise ValueError('media_prior cannot be combined with training-only KPI scaling')
         spec_kw, scaling['media_prior'] = _media_prior(inp, settings['media_prior'])
+    if settings.get('media_prior_type'):      # S8 (decisions.md D50): Meridian's own default prior of that type
+        if spec_kw:
+            raise ValueError('media_prior_type cannot be combined with an explicit roi_m prior (kpi_scaling, media_prior)')
+        spec_kw = {'media_prior_type': settings['media_prior_type']}
     holdout = np.array([False] * n_train + [True] * (n_times - n_train))
     if n_geos > 1:
         holdout = np.tile(holdout, (n_geos, 1))
-    spec = mspec.ModelSpec(max_lag=int(settings['max_lag']), knots=knots, holdout_id=holdout, **spec_kw)
+    if training_only:
+        spec = mspec.ModelSpec(max_lag=int(settings['max_lag']), knots=knots, **spec_kw)
+    else:
+        spec = mspec.ModelSpec(max_lag=int(settings['max_lag']), knots=knots, holdout_id=holdout, **spec_kw)
     mmm = mmodel.Meridian(input_data=inp, model_spec=spec)
+    if training_only:      # the KPI scaling is the training weeks' by construction; recorded and checked all the same
+        pc = kpi / arrays['population'][:, None]
+        kt = mmm.kpi_transformer
+        scaling = {'kpi_scaling': 'training weeks: the model holds no other week', 'training_mean': float(pc.mean()), 'training_sd': float(pc.std()),
+                   'achieved_mean': float(np.asarray(kt.population_scaled_mean)), 'achieved_sd': float(np.asarray(kt.population_scaled_stdev))}
+        if not (np.isclose(scaling['achieved_mean'], scaling['training_mean'], rtol=S8_TOLERANCE)
+                and np.isclose(scaling['achieved_sd'], scaling['training_sd'], rtol=S8_TOLERANCE)):
+            raise RuntimeError(f'the KPI scaling is not the training weeks\': {scaling}')
     if settings.get('kpi_scaling') == 'training':
         kt = mmm.kpi_transformer
         scaling.update(achieved_mean=float(np.asarray(kt.population_scaled_mean)), achieved_sd=float(np.asarray(kt.population_scaled_stdev)))
@@ -200,12 +275,19 @@ def _fit_one(obs, product, settings, timer):
     az = manalyzer.Analyzer(mmm)
     level = float(settings['interval'])
     fitted = np.asarray(az.expected_outcome(aggregate_geos=False, aggregate_times=False, use_kpi=True)).mean(axis=(0, 1))
-    windows = {'train': times[:n_train], 'test': times[n_train:]}
+    windows = {'train': times[:n_train], 'test': fmt(test_d)}
+    state = {'product': product, 'az': az, 'active': active, 'dropped': dropped, 'test_times': windows['test'],
+             'media': arrays['media'], 'n_test': len(test_d), 'new_route': training_only,
+             'window': _window(obs, product, active, int(settings['max_lag']), kpi_type)}
     cells, totals, decision = [], [], {}
     for w, sel in windows.items():
         # (chain, draw, geo, channel): expected KPI with the channel as observed minus with it at zero in every
         # week (media_selected_times defaults to all), summed over the window's weeks
-        inc = np.asarray(az.incremental_outcome(use_kpi=True, selected_times=sel, aggregate_geos=False, aggregate_times=True))
+        if w == 'test' and training_only:      # the same quantity through new data: no week before it reaches the window
+            inc = np.asarray(az.incremental_outcome(new_data=_window_tensors(state), use_kpi=True, selected_times=sel,
+                                                    aggregate_geos=False, aggregate_times=True))
+        else:
+            inc = np.asarray(az.incremental_outcome(use_kpi=True, selected_times=sel, aggregate_geos=False, aggregate_times=True))
         flat = inc.reshape(-1, n_geos, len(active))
         mean = flat.mean(axis=0)
         lo, hi = interval(flat, level)
@@ -224,6 +306,19 @@ def _fit_one(obs, product, settings, timer):
         decision[f'contribution_{w}'] = inc.sum(axis=2)            # (chain, draw, channel)
     fitted_rows = [{'product': product, 'geography': geo, 'window': 'train' if ti < n_train else 'test', 'date': times[ti],
                     'fitted': fitted[gi, ti]} for gi, geo in enumerate(geos) for ti in range(n_times)]
+    s8_checks = {}
+    if training_only:
+        # S8's per-fit check, which needs no test week: the training weeks' contributions, summed over channels,
+        # against the change in the expected outcome on the model's own weeks when all media is set to zero
+        from meridian import backend
+        from meridian.analysis.analyzer import DataTensors
+        zero = np.asarray(az.expected_outcome(new_data=DataTensors(media=backend.to_tensor(np.zeros_like(arrays['media']))),
+                                              aggregate_geos=False, aggregate_times=False, use_kpi=True)).mean(axis=(0, 1))
+        removal, total = float((fitted - zero).sum()), float(decision['contribution_train'].mean(axis=(0, 1)).sum())
+        s8_checks['train_removal_rel_dev'] = require_within(
+            abs(removal - total) / max(abs(removal), 1e-12),
+            f'{product}: the training contributions sum to {total}, the expected outcome falls by {removal} without media')
+    state['contribution_test'] = decision['contribution_test'].mean(axis=(0, 1))      # (channel), for route_check
     timer.mark('predict')
 
     post = mmm.inference_data.posterior
@@ -240,8 +335,8 @@ def _fit_one(obs, product, settings, timer):
             extra['tree_depth_saturated'] = int((steps >= 2 ** 10 - 1).sum())      # max_tree_depth 10, Meridian's default
             break
     timer.mark('diagnostics')
-    state = {'product': product, 'az': az, 'active': active, 'dropped': dropped, 'test_times': windows['test'],
-             'media': arrays['media'], 'n_test': n_times - n_train}
+    s8 = {'s8': {'kpi_type': kpi_type, 'media_prior_type': settings.get('media_prior_type') or 'roi (Meridian\'s default)',
+                 'fit_window': settings.get('fit_window') or 'training and test weeks', 'checks': s8_checks}} if _s8(settings) else {}
     return fitted_rows, cells, totals, state, {
         **{k: diag[k] for k in ('rhat_max', 'ess_bulk_min', 'ess_tail_min', 'n_scalars', 'n_constant', 'finite', 'worst', 'per_variable')},
         'divergences': n_div, **extra, 'sample_stats': sorted(stats.data_vars),
@@ -252,6 +347,7 @@ def _fit_one(obs, product, settings, timer):
         'population': 'bundle' if obs.has_population else 'equal',
         'posterior_variables': sorted(arrays_d),
         **({'mcse_totals': mcse} if mcse is not None else {}),      # revision (decisions.md D38)
+        **s8,                                                       # S8 (decisions.md D50)
     }
 
 
@@ -334,6 +430,102 @@ def _training_only_scaling(arrays: dict, n_train: int, n_geos: int, n_times: int
              'roi_prior_sd': roi_sd}, {'prior': prior})
 
 
+def _window(obs, product, active: list, lag: int, kpi_type: str) -> dict:
+    """S8 (decisions.md D50): what the test window's route passes as new data: the media of the last
+    `lag` training weeks and of the test weeks, (geography, week, channel), and their dates. The
+    adstock reaches back `lag` weeks, so no earlier week's media enters the test window."""
+    frame = obs.frame[obs.frame['product'] == product]
+    dates = obs.dates('train')[-lag:] + obs.dates('test')
+    return {'dates': [pd.Timestamp(d).strftime('%Y-%m-%d') for d in dates], 'revenue': kpi_type == 'revenue',
+            'media': _cube(frame, sorted(frame['geography'].unique()), dates, [obs.media(c) for c in active])}
+
+
+def _window_tensors(st: dict, media: np.ndarray | None = None):
+    """S8 (decisions.md D50): the new data of the test window's route: the media of the last max_lag
+    training weeks and of the test weeks (or `media`, the same weeks rewritten) with their dates,
+    and, for a revenue outcome, revenue_per_kpi as ones, which Meridian holds for the model's own
+    weeks and requires in new data of another length."""
+    from meridian import backend
+    from meridian.analysis.analyzer import DataTensors
+    w = st['window']
+    m = w['media'] if media is None else media
+    extra = {'revenue_per_kpi': backend.to_tensor(np.ones(m.shape[:2]))} if w['revenue'] else {}
+    return DataTensors(media=backend.to_tensor(m), time=w['dates'], **extra)
+
+
+def _window_response(az, st: dict, m: float, n_ch: int) -> np.ndarray:
+    """S8: the window-plan response at multiplier m through new data, per channel (posterior mean)."""
+    return np.asarray(az.incremental_outcome(new_data=_window_tensors(st), use_kpi=True, selected_times=st['test_times'],
+                                             media_selected_times=st['test_times'], scaling_factor0=0.0, scaling_factor1=float(m),
+                                             aggregate_geos=True, aggregate_times=True)).reshape(-1, n_ch).mean(axis=0)
+
+
+def _window_removal(az, st: dict, m: float, n_ch: int) -> np.ndarray:
+    """S8: the test window's outcome with its media rewritten to m times the observed (the earlier
+    weeks as observed) minus the same with no media in any of the weeks, per channel. A path that
+    uses neither the scaling factors nor media_selected_times."""
+    media = st['window']['media'].copy()
+    media[:, -st['n_test']:] *= float(m)
+    return np.asarray(az.incremental_outcome(new_data=_window_tensors(st, media), use_kpi=True, selected_times=st['test_times'],
+                                             aggregate_geos=True, aggregate_times=True)).reshape(-1, n_ch).mean(axis=0)
+
+
+def _response_new_route(states: list, grid: list, clock) -> dict:
+    """S8 (decisions.md D50): the window-plan response of a model that holds no test week, and its
+    check. expected_outcome refuses new data of another length, so the frozen check cannot run; at
+    the grid's ends the response, summed over channels, is compared instead with the difference of
+    two removals computed from rewritten media: window media at m minus window media at zero."""
+    curves, checks = [], {}
+    for st in states:
+        n_ch = len(st['active'])
+        curve = np.array([clock.step(_window_response, st['az'], st, m, n_ch) for m in grid])      # (multiplier, channel)
+        at_zero = clock.step(_window_removal, st['az'], st, 0.0, n_ch)
+        for i in (0, len(grid) - 1):
+            j = float((clock.step(_window_removal, st['az'], st, grid[i], n_ch) - at_zero).sum())
+            checks[f"{st['product']} m={grid[i]}"] = require_within(
+                abs(j - float(curve[i].sum())) / max(abs(j), 1e-12),
+                f"{st['product']}: the window-plan response at m = {grid[i]} against the rewritten-media removals")
+        curves += [{'product': st['product'], 'channel': ch, 'values': curve[:, ci].tolist()} for ci, ch in enumerate(st['active'])]
+        curves += [{'product': st['product'], 'channel': ch, 'values': [0.0] * len(grid)} for ch in st['dropped']]
+    return {'curves': curves, 'checks': {'rewritten_media_removal_rel_dev': checks}, 'route': 'new_data (decisions.md D50)'}
+
+
+def deviation(new, old) -> dict:
+    """How far `new` is from `old`, element by element. Where old is not zero, |new - old| / |old|
+    must be within S8_TOLERANCE: every element is held to the limit on its own, so a small channel
+    beside a large one is not excused by the large one. Where old is zero, new must be zero too (a
+    channel with no media in the weeks gives exactly zero by either route). Reported: the largest
+    absolute difference, the largest of |old|, the largest relative difference, the number of
+    zero references and how many of them differ, and whether everything agrees."""
+    new, old = np.asarray(new, float), np.asarray(old, float)
+    if new.shape != old.shape or not old.size or not (np.isfinite(new).all() and np.isfinite(old).all()):
+        return {'max_abs': None, 'scale': None, 'max_elementwise_rel': None, 'zero_reference': 0, 'zero_reference_differs': 0, 'within': False}
+    diff, nz = np.abs(new - old), old != 0
+    rel = diff[nz] / np.abs(old[nz])
+    zero_differs = int((new[~nz] != 0).sum())
+    return {'max_abs': float(diff.max()), 'scale': float(np.abs(old).max()), 'max_elementwise_rel': float(rel.max()) if rel.size else 0.0,
+            'zero_reference': int((~nz).sum()), 'zero_reference_differs': zero_differs,
+            'within': bool((rel <= S8_TOLERANCE).all() and zero_differs == 0)}
+
+
+def _route_check(states: list, grid: list) -> dict:
+    """S8, check 2 (decisions.md D50), on a model that holds the test weeks: the window-plan response
+    at every multiplier and the test window's contributions, by the new_data route against the
+    frozen route (the model's own weeks)."""
+    out = {}
+    for st in states:
+        az, n_ch, sel = st['az'], len(st['active']), st['test_times']
+        frozen = np.array([np.asarray(az.incremental_outcome(use_kpi=True, selected_times=sel, media_selected_times=sel, scaling_factor0=0.0,
+                                                             scaling_factor1=float(m), aggregate_geos=True, aggregate_times=True)
+                                      ).reshape(-1, n_ch).mean(axis=0) for m in grid])
+        new = np.array([_window_response(az, st, m, n_ch) for m in grid])
+        contribution = np.asarray(az.incremental_outcome(new_data=_window_tensors(st), use_kpi=True, selected_times=sel,
+                                                         aggregate_geos=True, aggregate_times=True)).reshape(-1, n_ch).mean(axis=0)
+        out[st['product']] = {'response': deviation(new, frozen), 'contribution': deviation(contribution, st['contribution_test']),
+                              'multipliers': len(grid), 'channels': n_ch, 'weeks_in_new_data': len(st['window']['dates'])}
+    return {'tolerance': S8_TOLERANCE, 'products': out, 'ok': all(v['response']['within'] and v['contribution']['within'] for v in out.values())}
+
+
 def _response(states: list, grid: list, clock) -> dict:
     """The window-plan response of every product's channels (module docstring), and its check: at the
     grid's ends, the sum over channels equals the change in Analyzer.expected_outcome when the window
@@ -354,6 +546,8 @@ def _response(states: list, grid: list, clock) -> dict:
                                                aggregate_geos=True, aggregate_times=False, use_kpi=True))
             out.append(e[..., -n_test:].sum(axis=-1))
         return float((out[0] - out[1]).mean())
+    if any(st['new_route'] for st in states):      # S8 (decisions.md D50): the model holds no test week
+        return _response_new_route(states, grid, clock)
     curves, checks = [], {}
     for st in states:
         n_ch = len(st['active'])
@@ -382,6 +576,8 @@ def run(configuration: str, dataset: str, output: str) -> None:
         from meridian.backend import config as mconfig
         if str(mconfig.get_backend()).lower().split('.')[-1] != settings['backend']:
             raise RuntimeError(f"Meridian backend is {mconfig.get_backend()}, the study freezes {settings['backend']}")
+        if _s8(settings):      # S8 (decisions.md D50)
+            out['precision'] = _require_64_bit()
         timer.mark('import')
         fitted, cells, totals, states, models = [], [], [], [], {}
         if settings.get('prior_predictive'):      # revision (decisions.md D38): no fit, no fit outputs
@@ -397,6 +593,9 @@ def run(configuration: str, dataset: str, output: str) -> None:
             states.append(st)
             models[product] = d
         out['fitted'], out['cells'], out['totals'] = fitted, cells, totals
+        if settings.get('fit_window') == 'training':      # S8 (decisions.md D50): the scorer reads this field
+            out['heldout_prediction'] = {'computed': False, 'why': 'the model holds the training weeks only, and Meridian\'s expected_outcome '
+                                                                   'refuses new data of another length (decisions.md D50)'}
         divs = [m['divergences'] for m in models.values()]
         out['diagnostics'] = {
             'bayesian': True, 'models': models,
@@ -410,6 +609,9 @@ def run(configuration: str, dataset: str, output: str) -> None:
         grid = settings['allocation_grid']
         allocation_response(out, load(), grid, lambda clock: _response(states, grid, clock))
         timer.mark('response')
+        if settings.get('route_check'):      # S8, check 2 (decisions.md D50)
+            out['route_check'] = _route_check(states, grid)
+            timer.mark('route_check')
 
 
 if __name__ == '__main__':

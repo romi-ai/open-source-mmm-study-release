@@ -18,6 +18,13 @@ media_params 'shared_shape'). The package's default under dims gives every param
 geography with independent priors ('per_cell'), and 'shared' gives one set per channel. pymc/product:
 'per_cell' always, since each product has its own media and response.
 
+Per-capita data (decisions.md D72; exploratory, off unless the setting per_capita is given, and
+only for pymc/geo on data that have a population). The model frame then holds each geography's
+media and KPI divided by its population. Everything that leaves the model in KPI units (the
+contributions per draw, the expected KPI, the window-plan passes) is multiplied by the
+geography's population before it is summed over geographies or summarized, so the outputs, the
+checks and the diagnostics below are in KPI units as without the setting.
+
 Media history. The model's adstock starts from zero at the first training week: the package has
 no input for media before the first KPI week, so the bundle's initialization weeks are not used.
 
@@ -125,6 +132,22 @@ def _frame(df, dims, channels, controls, obs, first_week, control_stats, n_train
     return X
 
 
+def _per_capita(X, df, channels):
+    """decisions.md D72: the model frame with every channel's media divided by the row's population,
+    the KPI per capita, and the population of each geography (one positive value over the rows).
+    Every row has to have a finite, positive population: a grouped minimum and maximum skip a
+    missing value and pass an infinite one (D74, after the fits of D72; their data pass both checks)."""
+    pop = df['population'].to_numpy(float)
+    if not (np.isfinite(pop).all() and (pop > 0).all()):
+        raise ValueError('per_capita needs a finite, positive population in every row of the model')
+    by_geo = df.groupby(df['geography'].astype(str))['population'].agg(['min', 'max'])
+    if not (by_geo['min'] == by_geo['max']).all():
+        raise ValueError('per_capita needs one population per geography over the weeks of the model')
+    X = X.copy()
+    X[channels] = X[channels].to_numpy(float) / pop[:, None]
+    return X, df['kpi'].to_numpy(float) / pop, by_geo['max']
+
+
 def _rel_dev(a, b) -> float:
     a, b = np.asarray(a, float), np.asarray(b, float)
     return float(np.max(np.abs(a - b)) / max(np.max(np.abs(b)), 1e-12))
@@ -192,6 +215,27 @@ def run(configuration: str, dataset: str, output: str) -> None:
         X_full = _frame(full, dims, channels, controls, obs, first_week, control_stats, n_train)
         y_train = pd.Series(train['kpi'].to_numpy(float), name=TARGET)
 
+        pop = None
+        if settings.get('per_capita'):      # exploratory (decisions.md D72)
+            if dims != ('geo',) or not obs.has_population or settings.get('prior_predictive'):
+                raise ValueError('per_capita is for a fit of the geographic configuration on data that have a population')
+            import xarray as xr
+            X_full, _, by_geo = _per_capita(X_full, full, channels)
+            X_train, y_pc, by_geo_train = _per_capita(X_train, train, channels)
+            if not by_geo.equals(by_geo_train):
+                raise ValueError('the population of a geography differs between the training and the test weeks')
+            y_train = pd.Series(y_pc, name=TARGET)
+            pop = xr.DataArray(by_geo.to_numpy(float), dims='geo', coords={'geo': by_geo.index.to_numpy()})
+
+        def kpi_units(da):
+            """Per-capita KPI back to KPI, geography by geography; the array itself without the setting."""
+            if pop is None:
+                return da
+            scaled = da * pop.sel(geo=da['geo'].values)      # a KeyError if a geography of the model has no population here
+            if dict(scaled.sizes) != dict(da.sizes):
+                raise RuntimeError('the populations did not align with the geographies of the model')
+            return scaled.transpose(*da.dims)
+
         beta_prior = None
         if settings.get('beta_prior'):      # second revision (decisions.md D44)
             if settings['beta_prior'] != 'spend_share' or dims:
@@ -226,15 +270,15 @@ def run(configuration: str, dataset: str, output: str) -> None:
             raise RuntimeError('the target scale is not a single number; the KPI conversion below assumes one')
         pp = mmm.sample_posterior_predictive(X_full, extend_idata=False, combined=True, var_names=['channel_contribution', 'mu'],
                                              progressbar=False, compile_kwargs={'mode': 'JAX'})
-        contrib = pp['channel_contribution'].transpose('sample', 'date', *dims, 'channel') * scale     # KPI units
-        mu = pp['mu'].transpose('sample', 'date', *dims) * scale
+        contrib = kpi_units(pp['channel_contribution'].transpose('sample', 'date', *dims, 'channel') * scale)     # KPI units
+        mu = kpi_units(pp['mu'].transpose('sample', 'date', *dims) * scale)
         train_dates = pd.DatetimeIndex(sorted(pd.to_datetime(train['date']).unique()))
         test_dates = pd.DatetimeIndex(sorted(pd.to_datetime(obs.window('test')['date']).unique()))
         if len(contrib['date']) != len(train_dates) + len(test_dates):
             raise RuntimeError(f"prediction covers {len(contrib['date'])} weeks, expected {len(train_dates) + len(test_dates)}")
 
         # check 1: the training weeks of the train + test pass are the in-sample contributions
-        insample = post['channel_contribution'].mean(('chain', 'draw')).transpose('date', *dims, 'channel') * scale
+        insample = kpi_units(post['channel_contribution'].mean(('chain', 'draw')).transpose('date', *dims, 'channel') * scale)
         dev_carry = _rel_dev(contrib.mean('sample').sel(date=train_dates).values, insample.values)
         if dev_carry > CHECK_TOLERANCE:
             raise RuntimeError(f'forward prediction does not reproduce the in-sample channel contributions ({dev_carry:.2e})')
@@ -242,8 +286,8 @@ def run(configuration: str, dataset: str, output: str) -> None:
         top = str(contrib.sel(date=train_dates).mean('sample').sum(['date', *dims]).idxmax('channel').item())
         X_abl = X_full.copy()
         X_abl[top] = 0.0
-        mu_abl = mmm.sample_posterior_predictive(X_abl, extend_idata=False, combined=True, var_names=['mu'], progressbar=False,
-                                                 compile_kwargs={'mode': 'JAX'})['mu'].transpose('sample', 'date', *dims) * scale
+        mu_abl = kpi_units(mmm.sample_posterior_predictive(X_abl, extend_idata=False, combined=True, var_names=['mu'], progressbar=False,
+                                                           compile_kwargs={'mode': 'JAX'})['mu'].transpose('sample', 'date', *dims) * scale)
         dev_abl = _rel_dev((mu - mu_abl).mean('sample').values, contrib.sel(channel=top).mean('sample').values)
         if dev_abl > CHECK_TOLERANCE:
             raise RuntimeError(f'removal of {top} differs from its contribution term ({dev_abl:.2e}); additivity fails')
@@ -317,6 +361,8 @@ def run(configuration: str, dataset: str, output: str) -> None:
             'xla_flags': os.environ.get('XLA_FLAGS'),
             **({'mcse_totals': mcse} if settings.get('mcse_totals') else {}),      # revision (decisions.md D38)
             **({'beta_prior': beta_prior} if beta_prior else {}),                    # second revision (decisions.md D44)
+            # exploratory (decisions.md D72); target_scale above is then the largest KPI per capita
+            **({'per_capita': {'population': {str(g): float(v) for g, v in zip(pop['geo'].values, pop.values)}}} if pop is not None else {}),
         }
         timer.mark('diagnostics')
 
@@ -331,8 +377,8 @@ def run(configuration: str, dataset: str, output: str) -> None:
             X.loc[test_rows, channels] = X_full.loc[test_rows, channels].to_numpy(float) * m
             p = mmm.sample_posterior_predictive(X, extend_idata=False, combined=True, var_names=['channel_contribution', 'mu'],
                                                 progressbar=False, compile_kwargs={'mode': 'JAX'})
-            c = (p['channel_contribution'].sel(date=test_dates).sum('date') * scale).mean('sample').transpose(*dims, 'channel')
-            return c, float((p['mu'].sel(date=test_dates).sum('date') * scale).mean('sample').sum())
+            c = kpi_units(p['channel_contribution'].sel(date=test_dates).sum('date') * scale).mean('sample').transpose(*dims, 'channel')
+            return c, float(kpi_units(p['mu'].sel(date=test_dates).sum('date') * scale).mean('sample').sum())
 
         def compute(clock):
             passes = {}

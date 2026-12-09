@@ -1,0 +1,38 @@
+% The numbers of the supplement's sections, tables and figure (supplement.tex), by label. The paper and
+% the record of deviations read this file and cite the supplement with \suppref{label}, because neither
+% reads the supplement's .aux file. The list is kept by hand: scripts/build_release.py stops the release
+% build if a number here is not the one in supplement.aux, or if the paper or the record is older than
+% this file.
+\makeatletter
+\newcommand{\suppnumber}[2]{\@namedef{supp:#1}{#2}}
+\DeclareRobustCommand{\suppref}[1]{\@ifundefined{supp:#1}%
+  {\PackageError{supplement-numbers}{No supplement number for #1}{Add it to supplement-numbers.tex.}??}%
+  {\@nameuse{supp:#1}}}
+\makeatother
+% Sections
+\suppnumber{app:optimizer}{1}
+\suppnumber{app:feasibility}{2}
+\suppnumber{app:meridianfit}{3}
+\suppnumber{app:sensdetail}{4}
+\suppnumber{app:exploratory}{5}
+\suppnumber{app:supptables}{6}
+% Tables
+\suppnumber{tab:feasibility}{1}
+\suppnumber{tab:meridianmape}{2}
+\suppnumber{tab:s7}{3}
+\suppnumber{tab:s5ties}{4}
+\suppnumber{tab:priorpred}{5}
+\suppnumber{tab:priorsens}{6}
+\suppnumber{tab:pymcsens}{7}
+\suppnumber{tab:versions}{8}
+\suppnumber{tab:mcerror}{9}
+\suppnumber{tab:geonat}{10}
+\suppnumber{tab:spendshare}{11}
+\suppnumber{tab:s1}{12}
+\suppnumber{tab:s2}{13}
+\suppnumber{tab:s3}{14}
+\suppnumber{tab:s4}{15}
+\suppnumber{tab:robynflag}{16}
+\suppnumber{tab:within}{17}
+% Figure
+\suppnumber{fig:meridianfit}{1}

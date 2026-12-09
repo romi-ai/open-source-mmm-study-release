@@ -98,8 +98,9 @@ def load() -> dict:
          's4': pd.read_csv(SEN / 's4_paired.csv') if (SEN / 's4_paired.csv').exists() else pd.DataFrame(),
          'within': pd.read_csv(SEN / 'practitioner_strict_vs_loose_within.csv')}
     REV = RES / 'revision'      # the revision's tables (scripts/revision_report.py; decisions.md D38 to D40)
-    for k, f in (('inat', 'intermediate_accuracy_national.csv'), ('igeo', 'intermediate_accuracy_geographic.csv'),
-                 ('ifits', 'intermediate_fits.csv'), ('icounts', 'intermediate_counts.csv')):
+    # The accuracy tables of the intermediate standard are not printed in the paper; they are in the results
+    # archive as revision/intermediate_accuracy_national.csv and revision/intermediate_accuracy_geographic.csv.
+    for k, f in (('ifits', 'intermediate_fits.csv'), ('icounts', 'intermediate_counts.csv')):
         d[k] = pd.read_csv(REV / f)
     for k, f in (('ppred', 'prior_predictive.csv'), ('psens', 'prior_sensitivity_summary.csv'), ('psfits', 'prior_sensitivity_fits.csv'),
                  ('psorder', 'prior_sensitivity_ordering.csv'),
@@ -128,6 +129,11 @@ def load() -> dict:
             d[k + '_pooled'] = d[k]
             d[k] = s5_summary(fits, by)
     d['s5excl'] = pd.read_csv(SEN / 's5_exclusions.csv') if (SEN / 's5_exclusions.csv').exists() else pd.DataFrame()
+    for k, f in (('s7reps', 's7_robyn_representatives.csv'), ('s7fits', 's7_robyn_representatives_fits.csv')):      # S7 (decisions.md D49)
+        d[k] = pd.read_csv(SEN / f) if (SEN / f).exists() else pd.DataFrame()
+    for k, f in (('s8fits', 's8_fits.csv'), ('s8paired', 's8_paired.csv'), ('s8rule', 's8_suggested_rule.csv'),
+                 ('s8abs', 's8_abstract.csv')):                                                                      # S8 (decisions.md D50)
+        d[k] = pd.read_csv(SEN / f) if (SEN / f).exists() else pd.DataFrame()
     for k in ('acc', 'pf'):
         d[k]['platform'] = d[k]['configuration'].str.split('/').str[0]
     return d
@@ -238,7 +244,7 @@ def _range_cells(r, platform: str) -> list[str] | None:
     return cells if any(cells) else None
 
 
-def _accuracy_rows(t: pd.DataFrame, blocks: list) -> list:
+def _accuracy_rows(t: pd.DataFrame, blocks: list, *, compact: bool) -> list:
     rows = []
     for fam, prof in blocks:
         g = t[(t['family'] == fam) & (t['profile'] == prof) & (t['common_subset'] > 0)]
@@ -248,24 +254,29 @@ def _accuracy_rows(t: pd.DataFrame, blocks: list) -> list:
             rows.append(r'\midrule')
         for i, (_, r) in enumerate(g.iterrows()):
             platform = r['configuration'].split('/')[0]
-            rows.append(' & '.join([f'{FAM[fam]} {PROF[prof]}' if i == 0 else '', cfg(r['configuration']),
+            label = PLAT[platform] if compact else cfg(r['configuration'])
+            rows.append(' & '.join([f'{FAM[fam]} {PROF[prof]}' if i == 0 else '', label,
                                     f"{int(r['accepted'])}/{int(r['attempted'])}", str(int(r['common_subset']))]
                                    + _metric_cells(r, platform)))
-            ranges = _range_cells(r, platform)
-            if ranges:
-                rows.append(' & '.join([''] * 4 + ranges))
+            if not compact:
+                ranges = _range_cells(r, platform)
+                if ranges:
+                    rows.append(' & '.join([''] * 4 + ranges))
     return rows
 
 
 def tab_national(d: dict) -> None:
     blocks = [('pymclabs', 'media16'), ('pymclabs', 'geo16'), ('google', 'reference'), ('google', 'media16')]
-    tabular('tab_national.tex', 'llcc' + METRIC_COLS, _metric_head(r'Data & Configuration & Acc. & $n$'), _accuracy_rows(d['nat'], blocks))
+    tabular('tab_national.tex', 'llcc' + METRIC_COLS, _metric_head(r'Data & Platform & Acc. & $n$'),
+            _accuracy_rows(d['nat'], blocks, compact=True))
 
 
 def tab_prac(d: dict) -> None:
     blocks = [(f, p) for p in ('reference', 'media16', 'geo16') for f in FAM]
-    tabular('tab_prac_geo.tex', 'llcc' + METRIC_COLS, _metric_head(r'Data & Configuration & Acc. & $n$'), _accuracy_rows(d['pgeo'], blocks))
-    tabular('tab_prac_national.tex', 'llcc' + METRIC_COLS, _metric_head(r'Data & Configuration & Acc. & $n$'), _accuracy_rows(d['pnat'], blocks))
+    tabular('tab_prac_geo.tex', 'llcc' + METRIC_COLS, _metric_head(r'Data & Platform & Acc. & $n$'),
+            _accuracy_rows(d['pgeo'], blocks, compact=True))
+    tabular('tab_prac_national.tex', 'llcc' + METRIC_COLS, _metric_head(r'Data & Configuration & Acc. & $n$'),
+            _accuracy_rows(d['pnat'], blocks, compact=False))
 
 
 NATIONAL = ['meridian/national', 'pymc/national', 'robyn/national']
@@ -507,13 +518,6 @@ def tab_planned(d: dict) -> pd.DataFrame:
     return t
 
 
-def tab_intermediate(d: dict) -> None:
-    """The comparisons on the common accepted subsets of the intermediate standard (decisions.md D40)."""
-    blocks = [(f, p) for p in ('reference', 'media16', 'geo16') for f in FAM]
-    for name, key in (('tab_inter_national.tex', 'inat'), ('tab_inter_geo.tex', 'igeo')):
-        tabular(name, 'llcc' + METRIC_COLS, _metric_head(r'Data & Configuration & Acc. & $n$'), _accuracy_rows(d[key], blocks))
-
-
 # ---------------------------------------------------------------------------------------------- the revision's fits (D38, D39)
 
 def big(x, d: int = 0) -> str:
@@ -654,7 +658,7 @@ def tab_pymc_sensitivity(d: dict) -> pd.DataFrame:
 
 
 def numbers_pymc_sensitivity(d: dict) -> dict:
-    """Numbers of Section 6.12 (decisions.md D44)."""
+    """Numbers of the sensitivity analysis of PyMC-Marketing's effect prior and geographic pooling (decisions.md D44)."""
     t, f, pp = d['pmsum'], d['pmfits'], d['pmpred']
     n = {}
     if t.empty:
@@ -709,7 +713,7 @@ def numbers_pymc_sensitivity(d: dict) -> dict:
     base = f[(f['cell'] == 'pymclabs/media16/pymc/national') & (f['setting'] == 'default')].set_index('dataset')
     n['pmPymclabsRestShareMove'] = num((rest['estimated_share'] - base['estimated_share'].reindex(rest.index)).abs().max(), 1)
     n['pmPymclabsRestMisallocMove'] = num((rest['train_misallocation'] - base['train_misallocation'].reindex(rest.index)).abs().max(), 1)
-    # the spend-share baseline of the same datasets (Section 5.3), to set beside the misallocation
+    # the spend-share baseline of the same datasets (the attribution results), to set beside the misallocation
     sb = d['ssbase'].groupby(['family', 'profile'])['spend_vs_truth'].median()
     n['pmMetaSpendBaseline'], n['pmGoogleRefSpendBaseline'] = num(sb[('meta', 'reference')], 1), num(sb[('google', 'reference')], 1)
     n['pmGoogleMediaSpendBaseline'] = num(sb[('google', 'media16')], 1)
@@ -723,7 +727,7 @@ def numbers_pymc_sensitivity(d: dict) -> dict:
     n['pmFits'] = int(f['setting'].isin(['spend_share', 'per_cell']).sum()) + 7      # the variants and the seven new default-prior fits on Meta data
     assert n['pmFits'] == 47
     # Monte Carlo standard error of the estimated total media effect, in points of sales (stored by every new fit). The text sets
-    # it beside changes in the estimated share, which is that total; the error summed over the channels (Section 6.11's measure,
+    # it beside changes in the estimated share, which is that total; the error summed over the channels (the measure of the Monte Carlo error analysis,
     # mcse_channels_pts_sales) bounds the error of the contribution error instead (decisions.md D46).
     gs = f[(f['cell'] == 'google/media16/pymc/national') & (f['setting'] == 'spend_share')].set_index('dataset')
     g = gs['mcse_total_pts_sales']
@@ -740,7 +744,7 @@ def numbers_pymc_sensitivity(d: dict) -> dict:
     for s, name in (('shared_shape', 'Shared'), ('per_cell', 'PerGeo')):
         x = f[(f['cell'] == 'google/reference/pymc/geo') & (f['setting'] == s)].set_index('dataset')['train_misallocation']
         n[f'pmGoogleGeo{name}BelowSpend'] = int((x < per.reindex(x.index)).sum())
-    # the seed spread of the Meta cell under the default prior (Section 6.9), to set beside the differences
+    # the seed spread of the Meta cell under the default prior (the fitting-seed analysis), to set beside the differences
     sd = d['seeds'].set_index('cell').loc['meta/reference/pymc/national']
     n['pmMetaSeedRange'], n['pmMetaSeedMisalloc'] = num(sd['train_contrib_err_kpi_within_median_range'], 0), num(sd['train_misallocation_within_median_range'], 0)
     # the one rejected PyMC-Marketing evaluation fit whose totals' diagnostics now exist: the verification refit reproduced it exactly
@@ -794,7 +798,7 @@ def tab_mc_error(d: dict) -> pd.DataFrame:
 
 
 def pooling_comparison(d: dict) -> pd.DataFrame:
-    """Tables 9 to 11 as first reported (accepted fits pooled across profiles) against equal weight per
+    """The tables of media bias and uncertainty, of budget allocation and of the S5 bounds as first reported (accepted fits pooled across profiles) against equal weight per
     profile (decisions.md D40): every cell of the three tables, written to generated/pooling_comparison.csv."""
     rows = []
     for table, t, stats in (('bias', bias_by_config(d['acc']), ('bias', 'under', 'coverage', 'width')),
@@ -920,6 +924,283 @@ def tab_s4(d: dict) -> None:
                                 num(r['alloc_regret_pct_diff_median'], 2, True)]))
     tabular('tab_s4.tex', 'lcccc' + 'r' * 5,
             [r'Data & Fits & Accepted & Not conv. & Paired & Contrib.\ err. & $\Delta$ contrib. & $\Delta$ bias & $\Delta$ MAPE & $\Delta$ regret'], rows)
+
+
+# ---------------------------------------------------------------------------------------------- S7 (decisions.md D49)
+# The spread across Robyn's cluster representatives, from the released summaries of
+# scripts/robyn_representatives_check.py (sensitivity/s7_robyn_representatives*.csv) and S7's own ledger.
+# The S7 script is not changed for the paper: its fingerprint is in the fit records of the run.
+
+def s7_generators(d: dict) -> pd.DataFrame:
+    """S7, per generator: the medians over its refits of the selected representative's value and of the
+    lowest and the highest value among a refit's representatives, taken separately for each outcome; the
+    refits in which some representative beat the selected one, beside the number expected under a
+    uniform random choice within each refit; and the achievable gain of the same datasets in the frozen
+    scorecard."""
+    f = d['s7fits']
+    rows = []
+    for fam in FAM:
+        g = f[f['family'] == fam]
+        frozen = d['ev'][(d['ev']['cell'] == f'{fam}/reference/robyn/national') & (d['ev']['settings_variant'] == 'base')
+                         & d['ev']['dataset'].isin(g['dataset'])]
+        assert len(frozen) == len(g)
+        row = {'family': fam, 'refits': len(g), 'reps': int(g['n'].sum()), 'achievable': frozen['alloc_gain_true_pct'].median(),
+               'estimated': g['alloc_gain_predicted_pct_selected'].median()}
+        for m, k in (('train_contrib_err_media', 'contrib'), ('train_misallocation', 'mis'), ('alloc_gain_realized_pct', 'gain')):
+            row.update({f'{k}_sel': g[f'{m}_selected'].median(), f'{k}_lo': g[f'{m}_min'].median(), f'{k}_hi': g[f'{m}_max'].median()})
+        for short in ('contrib_err', 'realized_gain'):
+            row[f'better_{short}'] = int(g[f'some_better_{short}'].astype(bool).sum())
+            row[f'chance_{short}'] = float(g[f'some_better_{short}_chance'].sum())
+        rows.append(row)
+    return pd.DataFrame(rows)
+
+
+def tab_s7(d: dict) -> None:
+    """S7: the spread across Robyn's cluster representatives, one row per generator."""
+    if not len(d['s7fits']):
+        return
+
+    def spread(r, k, sign=False):
+        return f"{num(r[f'{k}_sel'], 1, sign)} ({num(r[f'{k}_lo'], 1, sign)} to {num(r[f'{k}_hi'], 1, sign)})"
+    rows = []
+    for _, r in s7_generators(d).iterrows():
+        rows.append(' & '.join([FAM[r['family']], str(int(r['reps'])), spread(r, 'contrib'),
+                                f"{int(r['better_contrib_err'])} ({num(r['chance_contrib_err'], 1)})", spread(r, 'mis'),
+                                num(r['achievable'], 1), num(r['estimated'], 1), spread(r, 'gain', True),
+                                f"{int(r['better_realized_gain'])} ({num(r['chance_realized_gain'], 1)})"]))
+    tabular('tab_s7.tex', 'lc' + 'c' * 7,
+            [r" & & Contribution & Another & Misallocation, & \multicolumn{3}{c}{Gain, \% of the existing plan's revenue} & Another",
+             r'\cmidrule(lr){6-8}',
+             r'Data & Reps & error, \% & lower & points & Achievable & Estimated & Realized & higher'], rows)
+
+
+def s7_hours() -> float:
+    """S7's machine-hours: every engine run in its own ledger, the development run included."""
+    ledger = [json.loads(line) for line in (SEN / 's7' / 'ledger.jsonl').read_text().splitlines() if line.strip()]
+    return sum(e['seconds'] for e in ledger) / 3600.0
+
+
+def numbers_s7(d: dict) -> dict:
+    """Numbers of S7 that the text quotes, with the statements the text makes in words checked here."""
+    n = {}
+    f, reps = d['s7fits'], d['s7reps']
+    # the text: every refit reproduced the frozen selected model exactly; each representative passed the checks and was scored
+    assert (f['status'] == 'ok').all() and (f['reproduction'] == 'bitwise').all() and f['metrics_reproduced'].astype(bool).all()
+    assert (f['failed_rebuilds'] == 0).all() and (reps['status'] == 'ok').all() and (reps['verdict'] == 'accepted').all() and (reps['alloc_status'] == 'ok').all()
+    gen = s7_generators(d).set_index('family')
+    assert (gen['refits'] == 10).all()                       # the text: 'of the 10 refits', 'the ten Meta refits'
+    n['sSevenFits'], n['sSevenReps'] = len(f), len(reps)
+    assert n['sSevenReps'] == int(gen['reps'].sum())
+    n['sSevenBestContribLo'], n['sSevenBestContribHi'] = num(gen['contrib_lo'].min(), 1), num(gen['contrib_lo'].max(), 1)
+    n['sSevenSelContribLo'], n['sSevenSelContribHi'] = num(gen['contrib_sel'].min(), 1), num(gen['contrib_sel'].max(), 1)
+    g = reps[reps['family'] == 'google']
+    assert (g['alloc_gain_realized_pct'] < g['alloc_gain_predicted_pct']).all()      # the text: all of them realized less than the model estimated
+    n['sSevenGoogleReps'], n['sSevenGoogleWorse'] = len(g), int((g['alloc_gain_realized_pct'] < 0).sum())
+    n['sSevenMetaGainSel'], n['sSevenMetaGainWorst'], n['sSevenMetaGainBest'] = (num(gen.loc['meta', k], 1) for k in ('gain_sel', 'gain_lo', 'gain_hi'))
+    m = reps[reps['family'] == 'meta']
+    over = m[m['train_media_err_rel'].abs() >= 100]          # an estimate of zero is at least as close to the total
+    assert (over['train_media_err_rel'] > 0).all()           # the text: they over-stated the total
+    n['sSevenMetaReps'], n['sSevenMetaOver'] = len(m), len(over)
+    n['sSevenMetaOverLo'], n['sSevenMetaOverHi'] = num(over['train_media_err_rel'].min(), 0), num(over['train_media_err_rel'].max(), 0)
+    n['sSevenMetaSelCloser'] = int((m[m['selected'].astype(bool)]['train_media_err_rel'].abs() < 100).sum())
+    # zero response curves: the refits in which every representative has at least one
+    zero_all, gm = f['zero_curves_min'] > 0, f['family'].isin(['google', 'meta'])
+    n['sSevenZeroAllGoogle'] = int((zero_all & (f['family'] == 'google')).sum())
+    n['sSevenZeroAllMeta'] = int((zero_all & (f['family'] == 'meta')).sum())
+    n['sSevenZeroAll'], n['sSevenZeroFits'] = int((zero_all & gm).sum()), int(gm.sum())
+    other = f[gm & ~zero_all]
+    assert len(other) == 4 and (other['zero_curves_selected'] > 0).all()      # the text: in the other four a representative without one existed and was not selected
+    # representatives with the same plan have the same realized gain
+    n['sSevenEqualPlanFits'] = int((f['rank_realized_gain_distinct'] < f['rank_realized_gain_n']).sum())
+    assert (f['rank_contrib_err_distinct'] == f['rank_contrib_err_n']).all()
+    assert (reps.groupby('dataset')['alloc_gain_realized_pct'].agg(lambda v: int((v == v.max()).sum())) == 1).all()   # the text: never for a fit's best plan
+    ledger = [json.loads(line) for line in (SEN / 's7' / 'ledger.jsonl').read_text().splitlines() if line.strip()]
+    assert sum(e['kind'] == 's7' for e in ledger) == len(f)                    # the text: none ran twice
+    n['sSevenHours'] = num(s7_hours(), 2)
+    return n
+
+
+# ---------------------------------------------------------------------------------------------- S8 (decisions.md D50)
+# The rerun of every Meridian cell the paper reports with the settings suggested in the pre-publication
+# review, from the summaries of `python -m osstudy s8 summarize` (sensitivity/s8_*.csv) and S8's own ledgers.
+# Every per-cell figure is over the datasets whose fits met the R-hat below 1.2 standard in both runs, the
+# rule of the abstract's statement on Meta data: ten per cell, nine in one.
+
+S8_SUBSET = 'accepted in both, practitioner rule'
+S8_CAP_H = 105                     # the cap on S8's machine time, fixed before the run (D50)
+S8_FAMILIES = ('pymclabs', 'google', 'meta')
+S8_PROFILES = ('reference', 'media16', 'geo16', 'product')
+S8_MODES = ('national', 'per_product', 'geo', 'per_product_geo')
+S8_METRICS = {'contrib': 'train_contrib_err_media', 'bias': 'train_media_err_rel', 'mis': 'train_misallocation',
+              'share': 'media_share_est', 'gain': 'alloc_gain_realized_pct'}
+
+
+def s8_cells(d: dict) -> pd.DataFrame:
+    """S8, one row per cell: the counts of accepted fits under each rule in both runs, and each run's median
+    of every metric over the datasets of S8_SUBSET, with the median of the within-dataset changes."""
+    q = d['s8paired']
+    q = q[q['subset'] == S8_SUBSET].copy()
+    parts = q['cell'].str.split('/', expand=True)
+    q['family'], q['profile'], q['mode'] = parts[0], parts[1], parts[3]
+    q['national'] = q['mode'].isin(['national', 'per_product'])        # one series per product: no geographies
+    for col, order in (('family', S8_FAMILIES), ('profile', S8_PROFILES), ('mode', S8_MODES)):
+        q[col + '_rank'] = q[col].map({v: i for i, v in enumerate(order)})
+    return q.sort_values(['family_rank', 'profile_rank', 'mode_rank']).reset_index(drop=True)
+
+
+def tab_s8(d: dict) -> None:
+    """S8: every refitted Meridian cell beside its stored fits."""
+    if not len(d['s8paired']):
+        return
+    rows, last = [], None
+    for _, r in s8_cells(d).iterrows():
+        if last is not None and r['family'] != last:
+            rows.append(r'\addlinespace')
+        last = r['family']
+        mark = ('' if r['stored_in'] == 'frozen' else r'\textsuperscript{p}') + ('' if int(r['n']) == 10 else r'\textsuperscript{n}')
+        cells = [f"{FAM[r['family']]} {PROF[r['profile']]}", MODE[r['mode']] + mark,
+                 f"{int(r['stored_accepted_frozen'])} / {int(r['s8_accepted_frozen'])}",
+                 f"{int(r['stored_accepted_suggested'])} / {int(r['s8_accepted_suggested'])}"]
+        for k, sign in (('contrib', False), ('bias', True), ('mis', False)):
+            cells += [num(r[f'{S8_METRICS[k]}_stored'], 1, sign), num(r[f'{S8_METRICS[k]}_s8'], 1, sign)]
+        cells += [num(r['media_share_true_s8'], 1), num(r['alloc_gain_true_pct_s8'], 1),
+                  num(r['alloc_gain_realized_pct_stored'], 1, True), num(r['alloc_gain_realized_pct_s8'], 1, True)]
+        rows.append(' & '.join(cells))
+    tabular('tab_s8.tex', 'll' + 'c' * 2 + 'r' * 10,
+            [r" & & \multicolumn{2}{c}{Accepted, study / S8} & \multicolumn{2}{c}{Contribution} & \multicolumn{2}{c}{Media} & \multicolumn{2}{c}{Misallocation,} & True & \multicolumn{3}{c}{Gain, \% of the existing}",
+             r" & & \multicolumn{2}{c}{of 10 fits} & \multicolumn{2}{c}{error, \%} & \multicolumn{2}{c}{bias, \%} & \multicolumn{2}{c}{points} & media & \multicolumn{3}{c}{plan's media revenue}",
+             r'\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}\cmidrule(lr){12-14}',
+             r"Data & Meridian & Strict & Team's rule & Study & S8 & Study & S8 & Study & S8 & share, \% & Achievable & Study & S8"], rows)
+
+
+S8_TREES = ('dev', 'check_route_frozen', 'check_route_suggested', 'check_end_to_end', 'eval')      # each has a ledger of its own (D50)
+
+
+def _s8_jsonl(tree: str, name: str) -> list:
+    """The lines of one of S8's ledgers or attempt manifests. A missing file is an error: an absent ledger
+    must not count as no machine time."""
+    path = SEN / 's8' / tree / 'oss_laptop_v1' / name
+    if not path.exists():
+        raise FileNotFoundError(f'S8: {path} is missing; the hours and the attempts cannot be stated without it')
+    return [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+
+
+def s8_hours() -> float:
+    """S8's machine-hours: every engine run in its five ledgers, the development attempts and the checks included."""
+    found = {p.parent.parent.name for p in (SEN / 's8').glob('*/oss_laptop_v1/ledger.jsonl')}
+    assert found == set(S8_TREES), f'S8 ledgers: expected {sorted(S8_TREES)}, found {sorted(found)}'
+    return sum(e['seconds'] for tree in S8_TREES for e in _s8_jsonl(tree, 'ledger.jsonl')) / 3600.0
+
+
+def s8_attempts(f: pd.DataFrame) -> None:
+    """The text: all the fits ran once. Checked on the evaluation's attempt manifest and ledger themselves: one
+    attempt and one ledger line for each of the fits, every attempt completed and stored, and the attempts are
+    those of the summary."""
+    attempts, ledger = _s8_jsonl('eval', 'attempts.jsonl'), _s8_jsonl('eval', 'ledger.jsonl')
+    assert len(attempts) == len(ledger) == len(f) == 210
+    keys = [(a['cell'], a['dataset']) for a in attempts]
+    assert len(set(keys)) == len(keys) and set(keys) == set(zip(f['cell'], f['dataset']))        # one attempt per fit, none twice
+    assert all(a['status'] == 'ok' and a['stored'] for a in attempts)
+    assert {a['attempt_id'] for a in attempts} == set(f['s8_attempt_id']) == {e['attempt_id'] for e in ledger}
+
+
+def numbers_s8(d: dict) -> dict:
+    """Numbers of S8 that the text quotes, with the statements the text makes in words checked here."""
+    n = {}
+    f, c, a = d['s8fits'], s8_cells(d), d['s8abs']
+    # the text: every fit ran once and completed, with its allocation step, on the stored fit's knots
+    assert len(f) == 210 and f['s8_attempt_id'].is_unique and (f['s8_status'] == 'ok').all() and (f['s8_alloc_status'] == 'ok').all()
+    s8_attempts(f)
+    assert f['knots_equal'].astype(bool).all() and (f['stored_status'] == 'ok').all() and (f['stored_alloc_status'] == 'ok').all()
+    n['sEightFits'] = len(f)
+    assert f['cell'].nunique() == len(c) == 21 and (f.groupby('cell').size() == 10).all()
+    n['sEightHours'], n['sEightCap'] = num(s8_hours(), 1), S8_CAP_H
+    assert s8_hours() < S8_CAP_H
+    # acceptance under each rule, stored fits and refits
+    for rule, key in (('frozen', 'Strict'), ('suggested', 'Suggested'), ('practitioner', 'Prac')):
+        stored, rerun = int((f[f'stored_verdict_{rule}'] == 'accepted').sum()), int((f[f's8_verdict_{rule}'] == 'accepted').sum())
+        n[f'sEight{key}Stored'] = stored
+        if rule != 'practitioner':
+            n[f'sEight{key}Rerun'] = rerun
+            assert rerun > stored                           # the overview table: more fits met the strict standard
+    assert n['sEightStrictStored'] < n['sEightSuggestedStored'] < n['sEightPracStored']      # the text: a rule between the two standards
+    nine = c[c['n'] != 10]
+    assert list(nine['cell']) == ['meta/media16/meridian/geo'] and int(nine['n'].iloc[0]) == 9      # the table's caption and its mark
+    # the abstract's statement on Meta data: the five medians as multiples of the true total
+    for run, key in (('s8', ''), ('stored', 'Stored')):
+        g = a[(a['statement'] == 'A') & (a['run'] == run)]
+        assert len(g) == 5 and not g['too_few'].astype(bool).any() and (g['rule'] == 'practitioner').all()
+        assert set(g['n']) <= {9, 10}                        # each of these medians is over 9 or 10 datasets, under the R-hat below 1.2 rule (the national profiles: 10, below); the abstract names the rule (D70; not between D59 and D70)
+        n[f'sEightMetaTimes{key}Lo'], n[f'sEightMetaTimes{key}Hi'] = num(g['times_truth'].min(), 1), num(g['times_truth'].max(), 1)
+        table = c.set_index('cell').loc[list(g['cell']), f"{S8_METRICS['bias']}_{run}"]
+        assert np.allclose(table.to_numpy(), g['media_bias_median'].to_numpy(), rtol=1e-9, atol=1e-9)      # the table's subset gives the abstract's medians
+    # the abstract's statement on national models: whose median is lowest, per profile
+    b = a[(a['statement'] == 'B') & (a['rule'] == 'practitioner')]
+    assert len(b) == 12 and not b['too_few'].astype(bool).any() and (b['n'] == 10).all()
+    for run, key in (('s8', ''), ('stored', 'Stored')):
+        g = b[b['run'] == run]
+        google, pymclabs = g[g['cell'].str.startswith('google/')], g[g['cell'].str.startswith('pymclabs/')]
+        n[f'sEightGoogleLowest{key}'] = int((google['lowest'] == 'meridian').sum())
+        assert len(google) == 3 and len(pymclabs) == 3 and (pymclabs['lowest'] == 'pymc').all()      # the text: on all 3 PyMC Labs profiles under both
+        assert (google['meridian_median'] < google['pymc_median']).all()                              # the text: below PyMC-Marketing's on all three, as before
+        n[f'sEightNatGoogle{key}Lo'], n[f'sEightNatGoogle{key}Hi'] = num(google['meridian_median'].min(), 1), num(google['meridian_median'].max(), 1)
+        n[f'sEightNatPymclabs{key}Lo'], n[f'sEightNatPymclabs{key}Hi'] = num(pymclabs['meridian_median'].min(), 1), num(pymclabs['meridian_median'].max(), 1)
+    assert (n['sEightGoogleLowestStored'], n['sEightGoogleLowest']) == (2, 1)      # the abstract, by hand: "two of three Google profiles before refitting, one afterward"
+    g = b[b['run'] == 's8']                                 # the text: above Robyn's on Google reference and geo16, and above both others' on PyMC Labs data
+    assert set(g[g['meridian_median'] > g['robyn_median']]['cell']) == {'google/reference', 'google/geo16', 'pymclabs/reference', 'pymclabs/media16', 'pymclabs/geo16'}
+    assert set(g[g['lowest'] == 'robyn']['cell']) == {'google/reference', 'google/geo16'}
+    g = b[b['run'] == 'stored']                             # the text: before, above Robyn's on Google reference only
+    assert set(g[g['meridian_median'] > g['robyn_median']]['cell']) == {'google/reference'}
+    # the strict rule's paired comparisons, for profiles with at least four common datasets
+    s = a[(a['statement'] == 'B') & (a['rule'] == 'strict') & (a['run'] == 's8') & ~a['too_few'].astype(bool)].set_index('cell')
+    assert set(s.index) == {'google/reference', 'google/media16', 'pymclabs/media16', 'pymclabs/geo16'}      # the text: the four profiles
+    assert (s.loc[['google/reference', 'google/media16'], 'meridian_lower_than_pymc'] == s.loc[['google/reference', 'google/media16'], 'n']).all()
+    assert (s.loc[['pymclabs/media16', 'pymclabs/geo16'], 'meridian_lower_than_pymc'] == 0).all()
+    n['sEightStrictGoogleN'] = int(s.loc[['google/reference', 'google/media16'], 'n'].sum())
+    n['sEightStrictPymclabsN'] = int(s.loc[['pymclabs/media16', 'pymclabs/geo16'], 'n'].sum())
+    # against Robyn, as fixed in advance (D50): the text names Google media16 and reference apart, 4 common datasets each
+    assert int(s.loc['google/media16', 'n']) == 4 and int(s.loc['google/reference', 'n']) == 4 and int(s.loc['google/reference', 'meridian_lower_than_robyn']) == 0
+    n['sEightStrictRobynMedia'] = int(s.loc['google/media16', 'meridian_lower_than_robyn'])
+    n['sEightStrictRobynPymclabs'] = int(s.loc[['pymclabs/media16', 'pymclabs/geo16'], 'meridian_lower_than_robyn'].sum())
+    st = a[(a['statement'] == 'B') & (a['rule'] == 'strict') & (a['run'] == 'stored')].set_index('cell')
+    enough = st[~st['too_few'].astype(bool)]
+    assert set(enough.index) == {'google/media16', 'pymclabs/media16', 'pymclabs/geo16'} and int(enough.loc['google/media16', 'n']) == 4
+    n['sEightStrictRobynMediaStored'] = int(enough.loc['google/media16', 'meridian_lower_than_robyn'])
+    n['sEightStrictPymclabsNStored'] = int(enough.loc[['pymclabs/media16', 'pymclabs/geo16'], 'n'].sum())
+    n['sEightStrictRobynPymclabsStored'] = int(enough.loc[['pymclabs/media16', 'pymclabs/geo16'], 'meridian_lower_than_robyn'].sum())
+    # the text: judging every evaluated fit adds one stored common dataset, on PyMC Labs' reference profile, to the frozen evaluation's
+    frozen = lowest_error(d['acc'], NATIONAL)
+    assert int(st['n'].sum()) == int(frozen['n'].sum()) + 1 and int(st.loc['pymclabs/reference', 'n']) == 1
+    assert not ((frozen['family'] == 'pymclabs') & (frozen['profile'] == 'reference')).any()
+    assert bool(st.loc['pymclabs/reference', 'too_few'])      # it has too few to be compared: no comparison changes
+    # the national and per-product cells
+    nat, geo = c[c['national']], c[~c['national']]
+    assert len(nat) == 12 and (nat['media_share_est_diff'] < 0).all() and (nat['media_share_est_s8'] < nat['media_share_est_stored']).all()      # the text: the estimated share fell on every generator
+    n['sEightShareNatLo'], n['sEightShareNatHi'] = num(nat['media_share_est_s8'].min(), 0), num(nat['media_share_est_s8'].max(), 0)
+    other = nat[nat['family'] != 'meta']
+    assert (other['train_contrib_err_media_diff'] > 0).all() and (other['train_contrib_err_media_s8'] > other['train_contrib_err_media_stored']).all()
+    n['sEightOtherCells'] = len(other)
+    meta = nat[nat['family'] == 'meta']
+    # the text, of Meta's national models: the total came closer to the truth, the split across channels did not, and the plans lost more
+    assert len(meta) == 4 and (meta['train_media_err_rel_s8'].abs() < meta['train_media_err_rel_stored'].abs()).all() and (meta['train_media_err_rel_diff'] < 0).all()
+    assert (meta['train_misallocation_diff'] > 0).all() and meta['train_misallocation_s8'].min() > meta['train_misallocation_stored'].max()
+    assert (meta['alloc_gain_realized_pct_diff'] < 0).all() and (meta['alloc_gain_realized_pct_s8'] < meta['alloc_gain_realized_pct_stored']).all()
+    assert (meta['alloc_gain_realized_pct_s8'] < 0).all()
+    allmeta = c[c['family'] == 'meta']
+    assert (allmeta['train_contrib_err_media_s8'] > 100).all()      # the text: above the error of an estimate of zero in all of Meta's cells
+    n['sEightMetaCells'] = len(allmeta)
+    # Meta's national and per-product cells: where the total now is, by the number of channels
+    near = meta[meta['profile'] != 'media16']
+    assert len(near) == 3
+    n['sEightMetaNearMax'] = num(near['train_media_err_rel_s8'].abs().max(), 0)
+    media = meta[meta['profile'] == 'media16'].iloc[0]
+    n['sEightMetaBiasMedia'], n['sEightMetaShareTrueMedia'] = num(media['train_media_err_rel_s8'], 0), num(media['media_share_true_s8'], 0)
+    assert media['train_media_err_rel_s8'] > 100 > float(near['train_media_err_rel_s8'].abs().max()) * 10
+    # the geographic cells on PyMC Labs data
+    pl = geo[geo['family'] == 'pymclabs']
+    assert len(pl) == 4
+    n['sEightGeoPlContribMax'] = num(pl['train_contrib_err_media_diff'].abs().max(), 1)
+    return n
 
 
 def robyn_flag_gate(d: dict) -> tuple[list, dict]:
@@ -1278,7 +1559,7 @@ def fig_meridian_fit(d: dict) -> list:
 # --------------------------------------------------------------------------------------------- numbers
 
 def meta_collinearity(data_dir: Path) -> dict:
-    """Why a Meta market's channels move together (Section 4.2). (a) siMMMulator's step 2 draws one
+    """Why a Meta market's channels move together (the Generators section of the study design). (a) siMMMulator's step 2 draws one
     budget per campaign, Normal(mean, sd) floored at 0, and splits it in proportions drawn uniformly
     from each channel's range, the last channel taking the remainder; that rule is recomputed here with
     the guide's three channels and with the study's 8-channel layout (the adapter's weekly campaign
@@ -1333,6 +1614,27 @@ def google_collinearity(data_dir: Path) -> dict:
     m = 0.0 if abs(m) < 0.005 else m      # not printed as -0.00
     return {'googleCorrDataMed': num(m, 2), 'googleCorrDataMax': num(np.median(hi), 2),
             'googleCorrDataMaxAll': num(np.max(hi), 2)}
+
+
+def reference_collinearity(data_dir: Path) -> dict:
+    """Pairwise correlations of each reference evaluation market's media over the training weeks, per
+    generator, measured as in meta_collinearity (b) and google_collinearity: the median over markets of
+    the median pair and of the highest pair, the highest pair in any market and the lowest pair in any
+    market. Not printed: numbers() checks with them what the Limitations say in words."""
+    out = {}
+    for fam in FAM:
+        med, hi, lo = [], [], []
+        for f in sorted(data_dir.glob(f'{fam}-reference-e*/geo-brand/observed.csv')):
+            obs = pd.read_csv(f)
+            obs = obs[obs['window'] == 'train']
+            chans = json.loads((f.parent / 'columns.json').read_text())['channels']
+            for _, g in obs.groupby('geography'):
+                c = np.corrcoef(g[[f'm_{ch}' for ch in chans]].values.T)[np.triu_indices(len(chans), 1)]
+                med.append(np.median(c)); hi.append(c.max()); lo.append(c.min())
+        assert len(med) == 80, (fam, len(med))
+        out[fam] = {'median': float(np.median(med)), 'highest': float(np.median(hi)), 'highest_any': float(np.max(hi)),
+                    'lowest_any': float(np.min(lo))}
+    return out
 
 
 def meta_media_variance(truth_dir: Path) -> dict:
@@ -1443,6 +1745,22 @@ def numbers(d: dict, alloc: pd.DataFrame, geonat: pd.DataFrame, shown: list) -> 
         n[f'noMerAllSame{f.capitalize()}'] = int(c.loc[c['family'] == f, 'same'].sum())
     bias = bias_by_config(acc)
     n['coverageLo'], n['coverageHi'] = num(bias['coverage'].min(), 0), num(bias['coverage'].max(), 0)
+    # Section 5.4 (decisions.md D51): the coverage column of the bias table. The text names the three highest
+    # pairs, all on Google data, and gives the others as a count and a range.
+    cov = bias[bias['coverage'].notna()].set_index(['family', 'configuration'])
+    named = [('google', 'meridian/national'), ('google', 'meridian/per_product'), ('google', 'pymc/national')]
+    rest = cov.drop(index=named)
+    n['nCoveragePairs'], n['nCoverageRest'] = len(cov), len(rest)
+    n['coverageRestLo'], n['coverageRestHi'] = num(rest['coverage'].min(), 0), num(rest['coverage'].max(), 0)
+    n['coverageGoogleMerNat'], n['coverageGoogleMerProd'], n['coverageGooglePymcNat'] = (num(cov.loc[k, 'coverage'], 0) for k in named)
+    n['nCoverageGoogleMerProd'] = int(cov.loc[named[1], 'fits'])
+    assert rest['coverage'].max() < cov.loc[named, 'coverage'].min()      # the text: the others' range lies below the three it names
+    # The table's coverage and width are means of the profiles' medians, not medians over the fits, and the text
+    # gives them as the table's: the width for PyMC-Marketing's national model on Google data is not a statement
+    # about each fit (some accepted fits are narrower).
+    n['widthGooglePymcNat'] = num(cov.loc[named[2], 'width'], 0)
+    pm = acc[(acc['family'] == 'google') & (acc['configuration'] == 'pymc/national')].groupby('profile')['train_width'].median()
+    assert abs(pm.mean() - cov.loc[named[2], 'width']) < 1e-9             # the text: its profile medians for interval width averaged this
     big = bias[bias['bias'].abs() > 20]
     share = np.where(big['bias'] < 0, big['under'], 100 - big['under'])
     n['nBigBias'] = len(big)
@@ -1456,6 +1774,15 @@ def numbers(d: dict, alloc: pd.DataFrame, geonat: pd.DataFrame, shown: list) -> 
                             'regretExp': lambda x: x['alloc_exp_regret_pct'].median(), 'realized': lambda x: x['alloc_gain_realized_pct'].median()})
         for k, v in eq.items():
             n[f'{k}{f.capitalize()}'] = num(v, 1)
+    assert n['regretGoogle'] == n['regretExpGoogle']  # Section 6.5 gives one rounded value for both responses.
+    # the abstract's two allocation sentences give these by hand (decisions.md D69): the national plans' realized gain
+    # on PyMC Labs data with what was achievable, and PyMC-Marketing's and Robyn's on Google data, as tab_alloc prints them
+    ab = alloc_by(acc).set_index(['family', 'configuration'])
+    nat = ab.loc['pymclabs'].loc[['meridian/national', 'pymc/national', 'robyn/national']]
+    assert (num(nat['realized'].min()), num(nat['realized'].max())) == ('5.7', '9.1'), nat['realized']
+    assert [num(v, 0) for v in nat['true']] == ['10'] * 3, nat['true']
+    lost = ab.loc['google'].loc[['pymc/national', 'robyn/national'], 'realized']      # since D70 the two national figures, in this order
+    assert [num(-v) for v in lost] == ['1.7', '3.1'], lost
     # geographic against national models of one platform, paired by seed (practitioner standard)
     if 'verdict_practitioner' in pf.columns:
         assert (pf['verdict'] == pf['verdict_practitioner']).all()
@@ -1468,6 +1795,10 @@ def numbers(d: dict, alloc: pd.DataFrame, geonat: pd.DataFrame, shown: list) -> 
     n['geoNatExcWorse'] = int(worse['geo_worse'].iloc[0])
     n['geoNatExcDelta'] = num(worse['diff_median'].iloc[0], 1, True)
     # practitioner standard
+    pnat = d['pnat']
+    ref = pnat[(pnat['family'] == 'google') & (pnat['profile'] == 'reference')].set_index('configuration')
+    n['googleRefRobynError'] = num(ref.at['robyn/national', 'train_contrib_err_media_median'], 1)
+    n['googleRefMeridianError'] = num(ref.at['meridian/national', 'train_contrib_err_media_median'], 1)
     for k, v in pscr['practitioner'].value_counts().items():
         n[{'admitted': 'pracAdmitted', 'rejected': 'pracRejected', 'costly': 'pracCostly'}[k]] = v
     n['pracFits'] = len(pf)
@@ -1598,7 +1929,7 @@ def numbers(d: dict, alloc: pd.DataFrame, geonat: pd.DataFrame, shown: list) -> 
         n['sFourRegretFitHi'] = num((both4['alloc_regret_pct_s4'] - both4['alloc_regret_pct_f']).max(), 1, True)
         n.update(robyn_convergence(f4))
     # interpolation alone: optimize each product's TRUE curves sampled on the model grid, value the plan
-    # exactly, and compare with the exact best plan on the same budget grid (Appendix B)
+    # exactly, and compare with the exact best plan on the same budget grid (the appendix on the common budget optimizer)
     from osstudy import allocation as al
     spec = study.scoring_allocation
     g, bounds, units = al.grid(spec['model_grid']), tuple(spec['bounds']), int(spec['budget_units'])
@@ -1615,6 +1946,11 @@ def numbers(d: dict, alloc: pd.DataFrame, geonat: pd.DataFrame, shown: list) -> 
     n['interpLossMax'] = num(max(loss), 3)
     n.update(meta_collinearity(study.data_dir))
     n.update(google_collinearity(study.data_dir))
+    corr = reference_collinearity(study.data_dir)
+    for key in ('median', 'highest', 'highest_any'):      # the Limitations: Meta's media inputs are the most correlated in the study
+        assert corr['meta'][key] > max(corr['google'][key], corr['pymclabs'][key]), (key, corr)
+    assert corr['meta']['lowest_any'] > 0                 # every pair of Meta's channels is positively correlated: its highest pair is its strongest
+    assert abs(corr['google']['lowest_any']) < 0.35 and corr['google']['highest_any'] < 0.35      # the Limitations: Google's are almost uncorrelated
     n.update(meta_media_variance(study.truth_dir))
     lines = ['% Generated by paper/build_assets.py from results/oss_laptop_v1/. Do not edit.']
     for k, v in n.items():
@@ -1771,11 +2107,19 @@ def numbers_revision(d: dict, alloc: pd.DataFrame, spend: pd.DataFrame, planned:
     n['interStrict'], n['interAccepted'] = int(f['strict_accepted'].sum()), int((f['verdict'] == 'accepted').sum())
     n['interPrac'] = int((f['verdict_practitioner_rule'] == 'accepted').sum())
     n['interAdded'] = n['interAccepted'] - n['interStrict']
-    strict = lowest_error(d['acc'], NATIONAL)                 # the frozen evaluation, as Table 6
+    strict = lowest_error(d['acc'], NATIONAL)                 # the frozen evaluation, as the national comparison table
     nat, geo = lowest_error(f, NATIONAL), lowest_error(f, ['meridian/geo', 'pymc/geo'])
     n['natCellsStrict'], n['natSeedsStrict'] = len(strict), int(strict['n'].sum())
     n['natCellsInter'], n['natSeedsInter'] = len(nat), int(nat['n'].sum())
     n['geoCellsInter'], n['geoSeedsInter'] = len(geo), int(geo['n'].sum())
+    # Section 5.3 (decisions.md D52): the common seeds of the two comparisons under each convergence standard
+    gmem = ['meridian/geo', 'pymc/geo']
+    assert lowest_error(d['acc'], gmem).empty                 # the text: the strict standard leaves no geographic comparison
+    pnat, pgeo = lowest_error(f, NATIONAL, 'verdict_practitioner_rule'), lowest_error(f, gmem, 'verdict_practitioner_rule')
+    n['natSeedsPrac'], n['geoSeedsPrac'] = int(pnat['n'].sum()), int(pgeo['n'].sum())
+    for tab, first, total in ((d['pnat'], NATIONAL[0], n['natSeedsPrac']), (d['pgeo'], gmem[0], n['geoSeedsPrac'])):
+        assert int(tab.loc[tab['configuration'] == first, 'common_subset'].sum()) == total      # as the practitioner standard's two tables
+    assert n['natSeedsStrict'] < n['natSeedsInter'] < n['natSeedsPrac'] and 0 < n['geoSeedsInter'] < n['geoSeedsPrac']
     for fam in ('pymclabs', 'google'):
         g = nat[nat['family'] == fam]
         k = fam.capitalize()
@@ -1908,7 +2252,7 @@ def numbers_stage2(d: dict) -> dict:
         n['seedRobynFits'] = int(ss.loc[plat == 'robyn', 'fits'].sum())
     n.update(numbers_prior_sensitivity(d))
     # Meta data, accepted fits of the two configurations with fits on every profile: how often the total was
-    # closer to the truth than an estimate of zero (|bias| < 100%), and the split across channels (finding 7)
+    # closer to the truth than an estimate of zero (|bias| < 100%), and the split across channels (the finding on Meta's generator)
     meta = d['acc'][d['acc']['family'] == 'meta']
     both = []
     for conf, key in (('pymc/geo', 'Pymc'), ('robyn/national', 'Robyn')):
@@ -1963,7 +2307,69 @@ def _key(configuration: str) -> str:
     return ''.join(w.capitalize() for w in configuration.replace('/', '_').split('_'))
 
 
-OFF_LEDGER_MIN = 5 + 29 + 170      # the exploratory refits of findings 3 and 11 and the 56 refits of Appendix A, item 19 (Section 6)
+PER_CAPITA = RES / 'exploration' / 'pymc_geo_per_capita'      # decisions.md D72: a tree of its own, with its own ledger
+
+
+def per_capita_hours() -> float:
+    """Machine-hours of the per-capita test of PyMC-Marketing's geographic model (decisions.md D72): every run on its own ledger."""
+    ledger = [json.loads(line) for line in (PER_CAPITA / RES.name / 'ledger.jsonl').read_text().splitlines() if line.strip()]
+    kinds = [e['kind'] for e in ledger]
+    assert (kinds.count('development'), kinds.count('exploration'), len(ledger)) == (3, 10, 13), kinds      # the record: one development attempt, two verifications, ten refits
+    return sum(e['seconds'] for e in ledger) / 3600.0
+
+
+def numbers_per_capita(pm: dict) -> dict:
+    """Numbers of the exploratory per-capita test (decisions.md D72, D73; Section 8.2, Appendix A item 32 and the record).
+    pm: the numbers of the pooling test (D44). The test's own table repeats two of its settings, and has to agree with it."""
+    from osstudy import sensitivity
+    f = pd.read_csv(PER_CAPITA / 'fits.csv')
+    s = json.loads((PER_CAPITA / 'summary.json').read_text())
+    for setting, key in (('shared_shape', 'pmGoogleGeoShared'), ('per_cell', 'pmGoogleGeoPerGeo')):
+        h = f[f['setting'] == setting]
+        assert (len(h), int((h['verdict'] == 'accepted').sum())) == (pm[f'{key}Fits'], pm[f'{key}Accepted']), setting
+        assert (num(h['bend_median'].median(), 2), num(h['train_contrib_err_media'].median(), 0), num(h['estimated_share'].median(), 0)) == (
+            pm[f'{key}Bend'], pm[f'{key}ErrMedia'], pm[f'{key}Share']), setting
+    g = f[f['setting'] == 'per_capita'].set_index('dataset')
+    assert len(g) == 10 and (g['status'] == 'ok').all() and set(g['cell']) == {'google/reference/pymc/geo'} and sorted(g['seed_index']) == list(range(1, 11))
+    assert s['reading'] == 'not supported' and s['verifications_passed'] == {'before': True, 'after': True}
+    for when in ('before', 'after'):      # the two records themselves, and not the summary's word for them (D74)
+        v = json.loads((PER_CAPITA / f'verify_option_off_{when}_the_fits.json').read_text())['verification']
+        assert v['when'] == f'{when} the fits' and v['passed'] and v['comparison']['identical'] and v['fitted_equal'] and v['curves_equal'], when
+    # every curve of the ten stored refits, by the statistic of the finding on straight-line curves
+    bends = {}
+    for key in g.index:
+        resp = json.loads((PER_CAPITA / RES.name / 'fits/eval/google/reference/pymc__geo' / f'{key}.json').read_text())['engine']['response']
+        grid = np.asarray(resp['grid'], float)
+        idx = [int(np.flatnonzero(np.isclose(grid, m))[0]) for m in sensitivity.S5_MULTIPLIERS]
+        bends[key] = sorted(sensitivity._curve_bend(np.asarray(c['values'], float)[idx]) for c in resp['curves'])
+        assert len(bends[key]) == 8 and np.isclose(np.median(bends[key]), g.loc[key, 'bend_median'])
+    k, n = 'pmGoogleGeoPerCapita', {}
+    assert {num(b, 2) for b in g['bend_median']} == {'1.00'}      # the record: "The median bend was 1.00 in every refit"
+    n[f'{k}Bend'], n[f'{k}BendLo'], n[f'{k}BendHi'] = '1.00', num(g['bend_median'].min(), 4), num(g['bend_median'].max(), 4)
+    n[f'{k}MedianLo'], n[f'{k}MedianHi'] = num(g['bend_median'].min(), 3), num(g['bend_median'].max(), 3)      # Section 8.2: "between ... and ... in every refit"
+    assert n[f'{k}MedianLo'] < n[f'{k}MedianHi'] == '1.000'
+    acc, rest = g[g['verdict'] == 'accepted'], g[g['verdict'] != 'accepted']
+    assert (len(acc), len(rest), pm['pmGoogleGeoSharedAccepted']) == (9, 1, 7)      # the text: "Nine refits met the strict convergence standard"; the record: "against seven"
+    curves = [b for key in acc.index for b in bends[key]]
+    n[f'{k}Curves'], n[f'{k}CurvesLo'], n[f'{k}CurvesHi'] = len(curves), num(min(curves), 3), num(max(curves), 3)
+    assert n[f'{k}Curves'] == 72
+    odd = bends[rest.index[0]]
+    assert odd[0] < 0.95 and odd[1] > 0.99 and rest['rhat_max'].iloc[0] >= 1.2      # Section 8.2 and the record: one of its eight curves bent, and its chains disagreed
+    assert (rest.index[0], int(rest['seed_index'].iloc[0])) == ('google-reference-e06', 6)      # the record: "the sixth evaluation dataset"
+    n[f'{k}OneCurve'], n[f'{k}Rhat'] = num(odd[0], 2), num(rest['rhat_max'].iloc[0], 2)
+    shared = f[f['setting'] == 'shared_shape'].set_index('dataset')
+    miss = shared[shared['verdict'] != 'accepted']
+    assert len(miss) == 3 and (g.loc[miss.index, 'verdict'] == 'accepted').all() and shared.loc[rest.index[0], 'verdict'] == 'accepted'
+    assert (miss['rhat_max'] > 1.01).all() and int((miss['ess_tail_min'] < 400).sum()) == 1 and (miss['ess_bulk_min'] >= 400).all()      # the record: "one of them also short on tail ESS"
+    n[f'{k}MissRhatLo'], n[f'{k}MissRhatHi'] = num(miss['rhat_max'].min(), 3), num(miss['rhat_max'].max(), 3)
+    n[f'{k}ErrMedia'], n[f'{k}Share'] = num(g['train_contrib_err_media'].median(), 0), num(g['estimated_share'].median(), 0)
+    assert n[f'{k}ErrMedia'] == pm['pmGoogleGeoSharedErrMedia']      # the text: "with and without the division"
+    assert num(g['true_share'].median(), 0) == pm['pmGoogleGeoTrue'] and int((g['alloc_gain_realized_pct'] < 0).sum()) == 10      # the record: "all ten plans"
+    n[f'{k}Minutes'], n[f'{k}Hours'] = num(per_capita_hours() * 60, 1), num(per_capita_hours(), 1)
+    return n
+
+
+OFF_LEDGER_MIN = 5 + 29 + 170 + 10      # the exploratory refits behind the findings on bias and on the straight-line curves, the 56 refits of Appendix A, item 19 (reported with the sensitivity analyses), and the later check of their draws (D66)
 ALLOWANCE_USED_H = 65.5            # the frozen study and the sensitivity analyses S1 to S5 (D37)
 
 
@@ -2034,7 +2440,7 @@ def numbers_second(d: dict, alloc: pd.DataFrame, spend: pd.DataFrame, planned: p
         n[f'gainPairs{name}'], n[f'gainOver{name}'] = len(g), int((gap > 0).sum())
         if plat == 'meridian':
             n['gainOverMeridianLo'], n['gainOverMeridianHi'] = num(gap[gap > 0].min(), 1), num(gap[gap > 0].max(), 1)
-    mg = alloc[alloc['configuration'].str.startswith('meridian') & alloc['family'].isin(['google', 'pymclabs'])]      # finding 6: Meridian outside Meta data, whose gap the text gives separately
+    mg = alloc[alloc['configuration'].str.startswith('meridian') & alloc['family'].isin(['google', 'pymclabs'])]      # the finding on reallocation gains: Meridian outside Meta data, whose gap the text gives separately
     gap = mg['estimated'] - mg['realized']
     n['gainPairsMeridianGooglePymclabs'], n['gainOverMeridianGooglePymclabs'] = len(mg), int((gap > 0).sum())
     n['gainOverMeridianGooglePymclabsLo'], n['gainOverMeridianGooglePymclabsHi'] = num(gap[gap > 0].min(), 1), num(gap[gap > 0].max(), 1)
@@ -2044,6 +2450,15 @@ def numbers_second(d: dict, alloc: pd.DataFrame, spend: pd.DataFrame, planned: p
     gw = d['wf'][(d['wf']['family'] == 'google') & (d['wf']['profile'] == 'media16') & (d['wf']['platform'] == 'meridian')].iloc[0]
     assert gn['common_subset'] == 4 and gw['accepted'] == 9 and gw['workflow'] == 'meridian/national'      # the text: four paired seeds, nine accepted fits
     n['gmMeridianCommonErr'], n['gmMeridianAllErr'] = num(gn['train_contrib_err_media_median'], 0), num(gw['train_contrib_err_media_median'], 0)
+    # Common-seed contribution errors quoted alongside the two main accuracy tables.
+    for table, profile, config, name in (
+        (d['nat'], 'media16', 'pymc/national', 'gmPymcErr'),
+        (d['pgeo'], 'reference', 'meridian/geo', 'googleRefGeoMeridianErr'),
+        (d['pgeo'], 'reference', 'pymc/geo', 'googleRefGeoPymcErr'),
+    ):
+        row = table.set_index(['family', 'profile', 'configuration']).loc[('google', profile, config)]
+        for statistic, suffix in [('median', ''), ('min', 'Lo'), ('max', 'Hi')]:
+            n[name + suffix] = num(row['train_contrib_err_media_' + statistic], 0)
     # Robyn's selection
     rs = d['robsel']
     assert rs['selection_rule'].nunique() == 1 and rs['selection_rule'].iloc[0] == 'top_sol with the lowest NRMSE'
@@ -2052,7 +2467,7 @@ def numbers_second(d: dict, alloc: pd.DataFrame, spend: pd.DataFrame, planned: p
     rm = d['acc'][(d['acc']['family'] == 'meta') & (d['acc']['platform'] == 'robyn')]
     closer = rm[rm['train_media_err_rel'].abs() < 100]
     n['metaRobynCloserFits'], n['metaRobynUnderHalf'] = len(closer), int((closer['train_media_err_rel'] < -50).sum())
-    # findings 2 and 7 and Section 6.9 (the second revision's wording, approved by the owner on 2026-11-10)
+    # the findings on national models and on Meta's generator, and the fitting-seed analysis (the second revision's wording, approved by the owner on 2026-11-10)
     assert n['metaRobynCloserFits'] == int(((rm['train_media_err_rel'].abs() < 100)).sum())
     bb = bias_by_config(d['acc']).set_index(['family', 'configuration'])['bias']
     n['biasGoogleMeridianNational'], n['biasGoogleRobynNational'] = num(bb[('google', 'meridian/national')], 0), num(bb[('google', 'robyn/national')], 0)
@@ -2070,8 +2485,11 @@ def numbers_second(d: dict, alloc: pd.DataFrame, spend: pd.DataFrame, planned: p
     second = h[h['tree'].str.startswith('second revision')]
     n['revTwoHours'] = num(second['hours'].iloc[0] if len(second) else 0.0, 2)
     n['revAllHours'] = num(total, 2)
-    n['computeAllHours'] = num(ALLOWANCE_USED_H + total + OFF_LEDGER_MIN / 60, 1)
+    n['computeAllHours'] = num(ALLOWANCE_USED_H + total + OFF_LEDGER_MIN / 60 + s7_hours() + s8_hours() + per_capita_hours(), 1)      # with the ledgers of S7, S8 and the per-capita test (D49, D50, D72)
     n.update(numbers_pymc_sensitivity(d))
+    n.update(numbers_per_capita(n))
+    n.update(numbers_s7(d))
+    n.update(numbers_s8(d))
     return n
 
 
@@ -2088,7 +2506,6 @@ def main() -> None:
     alloc = tab_alloc(d)
     planned = tab_planned(d)
     spend = tab_spend_share(d)
-    tab_intermediate(d)
     tab_prior_predictive(d)
     tab_seeds(d)
     tab_prior_sensitivity(d)
@@ -2101,6 +2518,8 @@ def main() -> None:
     tab_s2(d)
     tab_s3(d)
     tab_s4(d)
+    tab_s7(d)
+    tab_s8(d)
     tab_s5_bounds(d)
     ties = tab_s5_ties(d)
     curv = tab_curvature(d)

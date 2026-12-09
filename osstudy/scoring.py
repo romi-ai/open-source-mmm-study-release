@@ -119,14 +119,29 @@ def _require_same_keys(expected: pd.DataFrame, got: pd.DataFrame, key: list, whe
                          f'(e.g. {sorted(ka - kg)[:2] or sorted(kg - ka)[:2]})')
 
 
-def _require_complete(fit, truth: pd.DataFrame, actual: pd.DataFrame, fitted: pd.DataFrame, totals: pd.DataFrame, cells: pd.DataFrame) -> None:
+def heldout_prediction(engine: dict) -> bool:
+    """Whether the record holds a held-out prediction. Every record does, except one that says it
+    does not: S8's Meridian models hold the training weeks only (decisions.md D50), and the adapter
+    then writes engine['heldout_prediction'] = {'computed': False, ...}."""
+    return (engine.get('heldout_prediction') or {}).get('computed') is not False
+
+
+def _require_complete(fit, truth: pd.DataFrame, actual: pd.DataFrame, fitted: pd.DataFrame, totals: pd.DataFrame, cells: pd.DataFrame,
+                      heldout: bool = True) -> None:
     """Per window, over every product at once (before the scorer splits by the truth's products, which
     would hide a product the truth does not have): the fitted values cover the actual product x
     geography x week cells, the totals the truth's product x channel cells and the cells its
-    product x geography x channel cells, each exactly once."""
+    product x geography x channel cells, each exactly once. With `heldout` False (a record that
+    says its held-out prediction was not computed) the test weeks must have no fitted value at
+    all; the training weeks' fitted values and both windows' totals and cells are required as ever."""
     for w in WINDOWS:
         tw, aw = truth[truth['window'] == w], actual[actual['window'] == w]
-        _require_same_keys(aw, fitted[fitted['window'] == w], ['product', 'geography', 'date'], f'{fit.key}: fitted, {w}')
+        if w == 'test' and not heldout:
+            if len(fitted[fitted['window'] == w]):
+                raise ValueError(f'{fit.key}: the record says the held-out prediction was not computed, and holds '
+                                 f"{len(fitted[fitted['window'] == w])} fitted values of the test weeks")
+        else:
+            _require_same_keys(aw, fitted[fitted['window'] == w], ['product', 'geography', 'date'], f'{fit.key}: fitted, {w}')
         _require_same_keys(tw[['product', 'channel']].drop_duplicates(), totals[totals['window'] == w], ['product', 'channel'], f'{fit.key}: totals, {w}')
         _require_same_keys(tw, cells[cells['window'] == w], ['product', 'geography', 'channel'], f'{fit.key}: cells, {w}')
 
@@ -144,7 +159,8 @@ def score_fit(study: Study, fit: Fit, result: dict) -> dict:
             df[c] = pd.to_numeric(df[c], errors='coerce')
     min_share = float(study.raw['scoring']['roi_min_spend_share'])
     geographic = view.startswith('geo-')
-    _require_complete(fit, truth, actual, fitted, totals, cells)
+    heldout = heldout_prediction(engine)      # False only for S8's records (decisions.md D50): their test prediction metrics stay empty
+    _require_complete(fit, truth, actual, fitted, totals, cells, heldout)
     products = sorted(truth['product'].unique())
     per_product = []
     for product in products:
@@ -154,19 +170,23 @@ def score_fit(study: Study, fit: Fit, result: dict) -> dict:
             act = actual[(actual['product'] == product) & (actual['window'] == w)]
             fit_w = fitted[(fitted['product'] == product) & (fitted['window'] == w)]
             nat_a = act.groupby('date')['kpi'].sum().sort_index()
-            nat_f = fit_w.groupby('date')['fitted'].sum().sort_index()
-            if list(nat_a.index) != list(nat_f.index):
-                raise ValueError(f'{fit.key}: fitted weeks differ from the actual weeks ({w}, {product})')
-            a, f = nat_a.to_numpy(float), nat_f.to_numpy(float)
-            row[f'{w}_mape'] = 100 * float(np.mean(np.abs(f - a) / a))
-            row[f'{w}_nrmse'] = 100 * float(np.sqrt(np.mean((f - a) ** 2)) / a.mean())
+            a = nat_a.to_numpy(float)
+            predicted = heldout or w != 'test'
+            if predicted:
+                nat_f = fit_w.groupby('date')['fitted'].sum().sort_index()
+                if list(nat_a.index) != list(nat_f.index):
+                    raise ValueError(f'{fit.key}: fitted weeks differ from the actual weeks ({w}, {product})')
+                f = nat_f.to_numpy(float)
+                row[f'{w}_mape'] = 100 * float(np.mean(np.abs(f - a) / a))
+                row[f'{w}_nrmse'] = 100 * float(np.sqrt(np.mean((f - a) ** 2)) / a.mean())
             kpi = float(a.sum())
             nat_t = tru.groupby('channel')[['contribution', 'spend']].sum().reset_index()
             est = totals[(totals['product'] == product) & (totals['window'] == w)][['channel', 'contribution', 'lo', 'hi']]
             row.update({f'{w}_{k}': v for k, v in _channel_metrics(est, nat_t, kpi, min_share, '').items()})
             if geographic:
-                g = act.merge(fit_w, on=['product', 'geography', 'date'], validate='one_to_one')
-                row[f'{w}_geo_mape'] = 100 * float((np.abs(g['fitted'] - g['kpi']) / g['kpi']).groupby(g['geography']).mean().mean())
+                if predicted:
+                    g = act.merge(fit_w, on=['product', 'geography', 'date'], validate='one_to_one')
+                    row[f'{w}_geo_mape'] = 100 * float((np.abs(g['fitted'] - g['kpi']) / g['kpi']).groupby(g['geography']).mean().mean())
                 est_c = cells[(cells['product'] == product) & (cells['window'] == w)][['geography', 'channel', 'contribution', 'lo', 'hi']]
                 row.update({f'{w}_{k}': v for k, v in
                             _channel_metrics(est_c, tru[['geography', 'channel', 'contribution', 'spend']], kpi, min_share, 'geo_').items()})

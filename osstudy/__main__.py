@@ -29,13 +29,26 @@
                               D39, osstudy/revision.py), in their own results trees under their own
                               10-hour cap; `run` does everything in the recorded order and is resumable
                               (the tables: scripts/revision_report.py)
+    s8 status|checks|first-pass|run|summarize
+    s8 dev --cell CELL --dataset DATASET [--variant V] [--set k=v ...] [--quick]
+                              the rerun of Meridian with the settings suggested in the pre-publication review
+                              of its configuration (decisions.md D50, osstudy/s8.py), in
+                              its own results trees under its own 105-hour cap. `checks`: the short-chain
+                              verification fits of D50's checks 2 and 3. `first-pass`: e01 of every cell, then
+                              the check of those records, and stop. `run`: all 210 fits in the recorded order,
+                              resumable; it does not start before the checks have passed, and stops if the
+                              first pass fails its check. `summarize`: the four summaries of D50 (osstudy/s8_summary.py).
+                              `checks`, `first-pass` and `run` stamp their fits with the commit, and start only where
+                              the commit identifies the code: at the top of its own Git repository (s8_repository_problem)
 """
 from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 import sys
 import time
+from pathlib import Path
 
 from . import audit, bundle, results, screen
 from .config import ENVS, R_LIB, ROOT, Cell, Dataset, Fit, load
@@ -219,6 +232,72 @@ def cmd_revision(args):
          'prior-variants': revision.run_prior_variants, 'pymc': revision.run_pymc, 'pymc-verify': revision.run_pymc_verify}[args.analysis](log)
 
 
+def s8_repository_problem(root=ROOT):
+    """Why the commit git reports would not identify the code in `root`, or None. S8 stamps a formal fit
+    with the commit of the repository that holds the code's folder, and counts the repository as clean when
+    git reports no change in osstudy/ and configs/ (osstudy.s8.git_state). For a copy of the code kept
+    inside another repository and ignored there, git answers with that repository's commit and reports no
+    change, and it reports none for an ignored file either. So the folder must be the top of its own
+    repository, and git must track every file in osstudy/ and configs/ (bytecode aside). Where git does not
+    answer at all, S8's own check stops the command (s8.environment_problems), and this returns None."""
+    def git(*args):
+        try:
+            out = subprocess.run(['git', '-C', str(root), *args], capture_output=True, text=True, timeout=10)
+        except (OSError, subprocess.SubprocessError):
+            return None
+        return out.stdout.strip() if out.returncode == 0 else None
+    top = git('rev-parse', '--show-toplevel')
+    if top is None:
+        return None
+    if Path(top).resolve() != Path(root).resolve():
+        return (f'the code is in {root}, inside the Git repository at {top}; the commit git reports is that '
+                "repository's, which need not track this code. Run a formal S8 command from a clone of the study's repository")
+    others, tracked = git('ls-files', '--others', '--', 'osstudy', 'configs'), git('ls-files', '--', 'osstudy', 'configs')
+    if others is None or not tracked:
+        return 'git tracks nothing in osstudy/ or configs/ in this repository: the commit would not identify the code of a formal fit'
+    unknown = [f for f in others.splitlines() if '__pycache__' not in f.split('/') and not f.endswith('.DS_Store')]
+    if unknown:
+        return (f'git does not track {len(unknown)} files in osstudy/ or configs/, e.g. {unknown[:3]}: '
+                'the commit would not identify the code and the configuration of a formal fit')
+    return None
+
+
+def cmd_s8(args):
+    from . import s8
+    log = lambda m: print(m, flush=True)
+    if args.analysis in ('checks', 'first-pass', 'run'):         # the formal commands: their fits are stamped with the commit
+        problem = s8_repository_problem()
+        if problem:
+            sys.exit(f's8 {args.analysis} did not start: {problem}')
+    if args.analysis == 'dev':
+        if not args.cell or not args.dataset:
+            sys.exit('s8 dev needs --cell and --dataset')
+        settings = {}
+        for kv in args.set:
+            k, _, v = kv.partition('=')
+            try:
+                settings[k] = json.loads(v)
+            except json.JSONDecodeError:
+                settings[k] = v
+        res = s8.run_dev(args.cell, args.dataset, args.variant, settings, args.quick, log)
+        if res is not None:
+            print(json.dumps({k: res['run'][k] for k in ('status', 'error', 'runtime_s', 'attempt_id')}, indent=1))
+    elif args.analysis == 'status':
+        s8.status(log)
+        problem = s8_repository_problem()
+        if problem:
+            log(f'a formal command would not start: {problem}')
+    elif args.analysis == 'checks':
+        record = s8.run_checks(log)
+        sys.exit(0 if record is not None and record['ok'] else 1)
+    elif args.analysis == 'summarize':
+        from . import s8_summary
+        for p in s8_summary.summarize(log):
+            print(f'wrote {p}')
+    else:
+        sys.exit(0 if s8.run_eval(log, first_pass_only=args.analysis == 'first-pass') else 1)
+
+
 def cmd_lock(args):
     from .freeze import write_locks
     for p in write_locks(load()):
@@ -256,10 +335,17 @@ def main(argv=None):
     rv.add_argument('--variant', default='base')
     rv.add_argument('--set', action='append', default=[], help='dev: an adapter setting, k=v (v as JSON)')
     rv.add_argument('--quick', action='store_true', help='dev: the adapters\' short-chain mode')
+    s8p = sub.add_parser('s8')
+    s8p.add_argument('analysis', choices=('status', 'checks', 'first-pass', 'run', 'summarize', 'dev'))
+    s8p.add_argument('--cell')
+    s8p.add_argument('--dataset')
+    s8p.add_argument('--variant', default='base')
+    s8p.add_argument('--set', action='append', default=[], help='dev: an adapter setting, k=v (v as JSON)')
+    s8p.add_argument('--quick', action='store_true', help='dev: the adapters\' short-chain mode')
     args = ap.parse_args(argv)
     {'generate': cmd_generate, 'audit': cmd_audit, 'fit': cmd_fit, 'screen': cmd_screen, 'repair': cmd_repair, 'status': cmd_status,
      'freeze': cmd_freeze, 'evaluate': cmd_evaluate, 'score': cmd_score, 'report': cmd_report, 'lock': cmd_lock,
-     'sensitivity': cmd_sensitivity, 'revision': cmd_revision}[args.cmd](args)
+     'sensitivity': cmd_sensitivity, 'revision': cmd_revision, 's8': cmd_s8}[args.cmd](args)
 
 
 if __name__ == '__main__':

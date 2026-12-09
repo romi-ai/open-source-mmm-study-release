@@ -1,0 +1,535 @@
+% The full record of the study's deviations from its protocol and of the changes after the freeze. The
+% paper's Appendix A gives the same 32 items as a table; this file gives each item in full.
+% Build it after the paper, in paper/: `latexmk -pdf deviations-record.tex`. It reads the paper's .aux file,
+% so every section, table, figure and finding number it prints is the paper's own, and it reads
+% generated/numbers.tex, so its numbers are the paper's. An undefined reference stops the build and leaves no
+% PDF. The supplement's section and table numbers come from supplement-numbers.tex (\suppref).
+\documentclass[11pt]{article}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{xr-hyper}
+\usepackage[colorlinks=true,urlcolor=blue!50!black]{hyperref}
+\hypersetup{pdftitle={Deviations from the protocol and changes after the freeze: the full record},
+  pdfauthor={Daren Brush},
+  pdfsubject={Supplement to: Open-source marketing mix models on each other's data: a pre-specified comparison of Meridian, PyMC-Marketing and Robyn}}
+\usepackage{xurl}
+\usepackage{enumitem}
+\setlist{itemsep=2pt,topsep=4pt}
+
+% The paper's labels. A reference prints the paper's number without a link, because its target is in
+% another file.
+\externaldocument{open-source-mmm-study}
+\let\paperref\ref
+\renewcommand{\ref}[1]{\paperref*{#1}}
+% If a reference is undefined, the run reports it and then stops with a fatal error (a \read that cannot be
+% answered), because after an ordinary error LaTeX goes on and writes a PDF that prints ``??''.
+\makeatletter
+\AtEndDocument{\ifx\@refundefined\relax\else
+  \PackageError{deviations-record}{A reference is not defined in the paper's .aux file}%
+    {Build the paper first (latexmk -pdf open-source-mmm-study.tex), then this file.}%
+  \batchmode\read -1 to \@tempa\fi}
+\makeatother
+
+\input{generated/numbers.tex}
+\input{supplement-numbers.tex}
+\newcommand{\Rhat}{\ensuremath{\widehat{R}}}
+
+\title{Deviations from the protocol and changes after the freeze:\\ the full record}
+\author{Supplement to \emph{Open-source marketing mix models on each other's data:}\\
+  \emph{a pre-specified comparison of Meridian, PyMC-Marketing and Robyn}\\[4pt]
+  Daren Brush}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+% The opening paragraph.
+\noindent
+This file is the full record of the study's deviations from its protocol and of every change made
+after the freeze. Appendix~\ref{app:deviations} of the paper lists the same 32 items in a table; this
+file gives each item in full. The item numbers are those of that appendix. Section, table, figure
+and finding numbers are those of the paper. Supplementary Sections and Supplementary Tables are
+those of the paper's supplement, which is released with it (\path{paper/supplement.pdf}). The paper
+and this file are in the repository
+{\def\UrlBreaks{\do\/}\url{https://github.com/romi-ai/open-source-mmm-study-release}}, tag
+v1.0.0, and this file is also part of the archive deposit,
+\url{https://doi.org/10.5281/zenodo.23817380}.
+
+% The 32 items. Items 1 to 29: the text of the paper's Appendix A before the paper was shortened. Items 30
+% and 31 were added afterwards (decisions.md D49 and D50) and carry the paper's own text. Item 32 was added
+% on 8 December 2026 (decisions.md D72 and D73); the paper's table prints a shorter form and its Section 8.2 the result.
+\paragraph{Before the freeze.}
+\begin{enumerate}
+\item \emph{Protocol revision.} The revision of 2026-10-01 set the larger profiles at 16
+  geographies and 16 channels, smaller than the first draft's, and added the product-panel profile
+  and the budget-allocation outcome.
+\item \emph{Sampler effort.} The protocol had proposed adequate warm-up and about 1,000 kept
+  draws per chain. The frozen setting (Section~\ref{sec:settings}) is a target acceptance of 0.99
+  with 2,000 warm-up iterations. The acceptance thresholds were not changed.
+\item \emph{Development fits.} Development fits for settings counted against the 18-hour
+  development allowance, beyond the protocol's screen count.
+\item \emph{Held-out outcome.} The held-out outcome was withheld from the adapters entirely, which
+  is stricter than the protocol requires. Meridian's outcome array is filled with training means
+  in those weeks.
+\item \emph{Half-lives.} Half-lives and Hill parameters are not compared across families.
+\item \emph{Repair.} One repaired configuration (doubled kept draws) was tried on every cell
+  rejected as unconverged, as the protocol allows during development. Sampler effort therefore
+  differs between cells of one platform.
+\item \emph{Allocation step.} The adapters gained the allocation response after the screen,
+  inside the timed iteration. Fitting and acceptance were unchanged, and runtimes are reported with
+  and without the step. The screen also ran before the study's code was first committed, which
+  was done at the freeze, so the screen's fits record an uncommitted working tree, and their
+  adapter and configuration fingerprints differ from the frozen ones.
+\item \emph{Sleep.} Fits voided by the laptop sleeping would have been re-attempted as unmeasured;
+  none occurred in the evaluation.
+\end{enumerate}
+
+\paragraph{After the freeze, before any evaluation fit.}
+\begin{enumerate}[resume]
+\item \emph{Meta media16 redraws.} Seven of the ten Meta media16 evaluation datasets contained a few
+  market-weeks with negative spend in one channel. The cause was a defect of the study's own
+  16-channel extension: the last channel's share of a campaign budget was a remainder that could go
+  negative. Invalid markets were re-simulated with the next sub-seed of their own stream (ten
+  markets), and valid markets are byte-identical to a run without the rule.
+\end{enumerate}
+
+\paragraph{During and after the evaluation.}
+\begin{enumerate}[resume]
+\item \emph{Runtime flags.} \nFlagged{} evaluation fits ran partly on battery power (20) or beside
+  another CPU-bound job (12). Their verdicts and accuracy count; their times are excluded from every
+  runtime summary. Afterwards a fit started only after a check that the machine was quiet; three
+  fits flagged after the check was introduced are included in the \nFlagged{}. One fit of the \Rhat{}~$<$~1.2 analysis ran
+  during an unplug on 2026-10-04 and is flagged the same way.
+\item \emph{Oracle resolution.} The pre-specified refinement check flagged 93 of the 180
+  evaluation dataset-products at 4,000 against 8,000 budget units, selectively in the families with
+  large achievable gains. The tolerance (0.01\%) was kept, and the oracle's resolution raised to
+  64,000 units, checked against 32,000. All products then pass, and model plans stay on the frozen
+  4,000-unit grid. This was decided after scoring, on truth-side numbers only.
+\item \emph{Review changes.} After Codex's review of the scored results, reporting was extended: media
+  bias relative to the true media effect, allocation gains relative to the window outcome,
+  expected-response allocation and Robyn's own convergence counts. No fit was rerun. Scoring
+  amendments are kept in a separate file so that the frozen configuration's hash is unchanged.
+\item \emph{Sensitivity and exploratory analyses.} These are described in
+  Sections~\ref{sec:sensitivity} and~\ref{sec:findings}, and all were adopted after the frozen
+  results had been seen. Codex's review of the scored results raised the three questions behind
+  Sections~\ref{sec:sens-expected}, \ref{sec:s1} and~\ref{sec:s2} (expected response, harmonized monitoring,
+  training-only scaling). The author asked for the practitioner convergence standard
+  (Section~\ref{sec:practitioner}), concerned about the many rejected geographic cells; for S3
+  (Section~\ref{sec:s3}) after reviews of the manuscript found that Meridian alone received media
+  history before the first training week; for S4 (Section~\ref{sec:s4}) after a review of Robyn's
+  convergence record; and for S5 (item 15).
+\item \emph{Meridian's test MAPE.} After every result had been seen, Meridian's test MAPE was
+  removed from the comparison tables, Figure~\ref{fig:forecast} and finding~\ref{find:forecast}, because its
+  configured time baseline, frozen before the evaluation, keeps the last training knot's value and
+  does not extrapolate seasonality. No fit was rerun; the values and finding~\ref{find:forecast} as first computed are in
+  Supplementary Section~\suppref{app:meridianfit}.
+\item \emph{Allocation conventions and curve shapes.} After the manuscript had been reviewed,
+  the author initiated a check on how far the allocation result depends on the optimizer's bounds, and
+  Codex's visual review of a random sample of the saved fits found that every accepted geographic
+  PyMC-Marketing fit had exported straight-line response curves and that Robyn's zero curves let
+  plans tie. S5 (Section~\ref{sec:s5}) reran the allocation step on the saved curves at narrower
+  bounds and with another tie-breaking convention, and finding~\ref{find:curves} reports the curve shapes with
+  exploratory refits of one dataset (\path{scripts/pymc_geo_saturation_diagnostic.py}). No
+  study fit was rerun; the frozen results are unchanged.
+\item \emph{True marginal returns.} On 2026-11-03 the author asked why the achievable gain was
+  small on Google data and large on Meta data. A check of the true response at the existing plan
+  (\path{scripts/true_marginal_returns.py}), using the truth alone, supports the explanation
+  in finding~\ref{find:gains}, to which Section~\ref{sec:limitations} (Generators) points. No fit was rerun.
+\item \emph{National media bias on Google data.} On 2026-11-03 the author asked why
+  PyMC-Marketing's national model over-stated media on Google data. Codex refitted the four media16
+  fits behind the 184\% figure with their frozen settings and seeds, reproducing the stored
+  summaries to numerical precision, and refitted one dataset in two prior variants
+  (\path{scripts/pymc_national_bias_diagnostic.py}). The diagnosis is reported under finding~\ref{find:bias}.
+  The same check found that the intervals the
+  same-input comparison had described as covering the truth were the per-channel intervals; the
+  interval for the total media effect did not, and the sentence was corrected. No frozen fit was
+  changed.
+\item \emph{The workflow table's denominator.} On 2026-11-04 a code review found that
+  Table~\ref{tab:workflow} summarizes each selected configuration over its own accepted fits,
+  where the protocol's comparison rule is the common accepted subset. The table was kept as
+  printed, after the results had been seen, because two of its three-platform blocks (Google
+  reference and geo16) share only two accepted seeds; its differences therefore also reflect which
+  datasets were accepted. The released report now gives both denominators for every row, and the
+  common-subset medians change neither statement made under the table: Meridian's geographic
+  errors on PyMC Labs data stay at about 10\% and 7.7\%, and Meta's seven selected configurations
+  still split four at 84 to 94\% and three at 107 to 297\%. No fit was rerun.
+\item \emph{PyMC-Marketing's geographic totals and tree depth.} On 2026-11-04 a code review found
+  that PyMC-Marketing's adapter monitors the per-geography channel contributions but not their
+  sums over geographies, the national totals the scorer reads, so the convergence of those totals
+  was not assessed when the 56 geographic evaluation fits were accepted; and that its count of
+  draws at the sampler's maximum tree depth, which is not an acceptance rule, was never recorded,
+  because the frozen sampler reports that statistic under another name. The frozen adapter is
+  unchanged. A labelled check (\path{scripts/pymc_geo_totals_check.py}) refitted the 56 fits with
+  the released adapter at their frozen settings and seeds and computed the totals' diagnostics
+  from the draws. The package versions, settings and model were the stored record's in every
+  refit, and every total and cell agreed with its stored summary within 0.08 of the interval's
+  half-width, a descriptive measure. The summaries did not match exactly. A later check
+  (\path{scripts/pymc_geo_draws_check.py}; 11 fits, 10 machine-minutes) found the cause: PyTensor
+  keeps its compiled code in a cache shared by every run on the machine, and a fit that loads its
+  code from the cache draws differently from one that compiles it; with the cache as it was
+  before the stored fit, a refit repeated that fit exactly. All 1,216
+  refitted totals meet the frozen rules
+  (worst \Rhat{} 1.008, smallest ESS 913); the stored verdicts and comparisons were left unchanged,
+  and the stored fits' own totals remain unassessed. Of 260,000 kept draws, 41 reached the maximum
+  tree depth, in 18 fits. Judged on their own monitored quantities, two refits fail the frozen
+  rules where the stored fits passed: one on tail ESS (358), one on \Rhat{} (1.015) and tail ESS
+  (252); both refits' totals pass, and the stored verdicts stand. About 170 machine-minutes,
+  outside the ledgers.
+\end{enumerate}
+
+\paragraph{After a review of the paper.}
+An internal referee review of the version of 4 November 2026 led to the items below. Each was
+recorded in the study's decision log before it was computed or run, and none changes a frozen
+result.
+\begin{enumerate}[resume]
+\item \emph{Outcomes added to the reporting.} The main accuracy tables gave the contribution
+  error and the media bias in points of sales beside the percentage of the true media effect, the
+  misallocation, and the minimum and maximum under each median. Tables~\ref{tab:national}
+  and~\ref{tab:pracgeo} now omit the minimum and maximum, which are available in the archive
+  files named in their captions. The protocol allowed either
+  denominator for the contribution error, so the second one is an addition and not the correction
+  of a deviation. Four outcomes that the protocol names had not been reported: the ROI rank
+  correlation, the share of the achievable gain captured, the distance between the model's and the
+  oracle's spend split, and the recovery per geography (Section~\ref{sec:planned}). All were in
+  the stored scorecard; no fit was rerun.
+\item \emph{Equal weight per profile.} Tables~\ref{tab:bias}, \ref{tab:alloc}
+  and~\ref{tab:s5bounds}, and the generator-level allocation medians quoted in the text, had pooled
+  the accepted fits of a generator across profiles, which weights a profile by its number of
+  accepted fits. The protocol asks for equal weights in an aggregate. Each statistic is now
+  computed within a profile and the profiles' values are averaged, and Table~\ref{tab:bias} also
+  gives the media bias of each profile. Of the 212 cells of the three tables, 127 change at the
+  printed precision, most of them by little. Three changes alter a sentence. Robyn's media bias on
+  Meta data, a pooled median of $-$43\%, has no meaningful single value: its profile medians are
+  $-$76\%, $+$207\% and $-$64\%. PyMC-Marketing's geographic plans on Meta data, a pooled median
+  loss of 0.6\%, show a gain of 1.4\% with half of the plans worse than the existing plan. And the
+  share of plans on Google data that lose at the frozen bounds, configurations pooled, falls from
+  79 to 62\%, because the product profile, on which only Meridian's per-product model was
+  accepted, now counts as one profile of four; the shares by configuration move by at most five
+  points (Table~\ref{tab:alloc}). The released results include every cell under both weightings
+  (\path{paper/generated/pooling_comparison.csv}). Figure~\ref{fig:gains} was brought under the
+  same rule later, after a review of the revised paper: its achievable gain on Meta data had still
+  been the pooled median, 39.8\%, against the \gainMeta\% of the text.
+\item \emph{Paired differences.} Table~\ref{tab:paired} lists the difference in each common seed
+  in place of bootstrap intervals, which rested on as few as four seeds.
+\item \emph{An intermediate convergence standard.} Section~\ref{sec:intermediate} judges the stored
+  diagnostics of the \interFits{} evaluation fits by a standard between the strict and the
+  practitioner one. Its thresholds were fixed before any fit had been judged by them. Nothing was
+  refitted, and a fit it accepts that the strict standard rejected is scored as the practitioner
+  analysis scored such fits.
+\item \emph{Priors on the total media effect.} Section~\ref{sec:prior} reports the total media
+  share that each Bayesian platform's prior implies, from \priorRuns{} runs that drew from the
+  prior and did no fitting, and refits Meridian's national model on one cell per generator under
+  five priors on that share. The cells, the five priors, the outcomes and the order of the fits
+  were fixed before any of them ran. The prior is set through a new option of Meridian's adapter
+  that passes Meridian's own prior with a different mean and standard deviation and changes
+  nothing else. Two checks had to pass before any variant ran, and both did: at the default mean
+  and standard deviation the option gave exactly Meridian's default prior parameters, and all 30
+  fits at those values reproduced their frozen fits, with the same verdicts and identical channel
+  totals. The comparison with the other platforms' national models on the same datasets (the last
+  two columns of Supplementary Table~\suppref{tab:priorsens}) was not part of that plan: it was defined after the
+  fits had been seen. So was the comparison restricted to the datasets on which the fits under
+  both priors were accepted, which a review of the revised paper asked for. The first prior-only runs, made while the option was developed, had already shown that
+  PyMC-Marketing's prior implies a media effect of many times sales; the scope and the statistic
+  of that analysis had been fixed before.
+\item \emph{Fitting seeds.} Section~\ref{sec:seeds} refits each platform's national model with
+  five fitting seeds on three datasets per generator. The cells include two that the strict
+  screen had rejected, so that the design does not select on acceptance; seed 1 is the stored fit
+  wherever one exists.
+\item \emph{Monte Carlo error.} Section~\ref{sec:mcerror} reports the Monte Carlo error of the
+  scored totals. The fits of items 24 and 25 compute it from their draws, through a new option of
+  the two Bayesian adapters that changes no other output. For the frozen evaluation, whose draws
+  were not stored, it is approximated and labelled as an approximation.
+\item \emph{Compute outside the allowance.} The ledgers stood at 65.5 of the 66 fitting hours
+  when the review arrived, so the fits of items 24 and 25 could not run inside the allowance.
+  The allowance was closed at 65.5 hours. The new fits ran on a separate ledger with its own
+  limit of 10 machine-hours, fixed before any of them ran, under the execution rules of the
+  study. They used \revHours{} machine-hours, including 0.01 for six development runs of the
+  new adapter options. With every new option off, the adapters run as before; Robyn's own
+  adapter files are unchanged since the freeze. Robyn's fits after the evaluation still record a
+  fingerprint that differs from the frozen one, because the fingerprint also covers the
+  diagnostics and data-reading modules, which changed after the evaluation fits.
+\end{enumerate}
+
+\paragraph{After a second referee review.}
+A second internal referee review, on 10 November 2026, of the paper as it stood after the items above, led
+to the two items below. Most quantities
+of the first were computed while the review was being checked, before the item was recorded in the
+decision log; the second was recorded before any of its fits ran. Neither changes a frozen result.
+\begin{enumerate}[resume]
+\item \emph{Reporting from the stored results.}
+  \begin{itemize}
+  \item Section~\ref{sec:rejectedtotals} gave the convergence diagnostics of the scored totals for
+    Meridian's accepted evaluation fits only. It now gives them for the rejected fits too, and
+    says which monitored quantities failed.
+  \item Section~\ref{sec:execution} said that every cell had two pilots. The screen stopped at a
+    cell's first rejected pilot, as Supplementary Section~\suppref{app:feasibility} says, and the text now gives the
+    count.
+  \item Added: the misallocation of crediting channels in proportion to their spend, as a baseline
+    (Section~\ref{sec:accuracy}, Table~\ref{tab:workflow} and Supplementary Table~\suppref{tab:spendshare}); the estimated
+    gain as a percentage of the model's own estimate (Table~\ref{tab:alloc}); and two outcomes the
+    protocol names that had not been reported, the scale-normalized forecast error and the
+    forecast error per geography (Table~\ref{tab:planned}); the number of admitted cells in which
+    at most half of the fits were accepted (Section~\ref{sec:feasibility}); a pointer from
+    Section~\ref{sec:accuracy} to the comparisons over more seeds; the coverage of the earlier
+    PyMC Labs benchmark (Section~\ref{sec:related}); Meridian's contribution error on Google
+    media16 over all its accepted fits beside the one on the paired seeds
+    (Section~\ref{sec:accuracy}); and, in the release, the adapter files as they stood at the
+    freeze, with a test that recomputes the frozen fingerprints from them
+    (the paper's statement on code and data availability).
+  \item Stated: the media variable each platform received and the standardization of
+    PyMC-Marketing's controls (Section~\ref{sec:settings}); what the fingerprints cover
+    (the paper's statement on code and data availability); that the screen ran before the code was committed (item 7);
+    that Robyn named no selected model in any fit, so the study's second rule chose every one
+    (Section~\ref{sec:fairness}); that Robyn's search was repeated with a second optimizer seed
+    during development (Section~\ref{sec:settings}); that Google's true media share is close to
+    the centre of Meridian's default prior because of the study's channel count
+    (Section~\ref{sec:prior}); and which of Robyn's adapter files are unchanged since the freeze
+    (item 27).
+  \item Corrected: Figure~\ref{fig:bias} no longer draws a median over a platform's pooled fits,
+    which mixed configurations and profiles; Table~\ref{tab:paired} printed a difference of
+    $-$0.12 as ``+0''; Section~\ref{sec:prior} gave one of two contribution errors (a sentence no longer printed;
+    Supplementary Table~\suppref{tab:priorsens} gives both); the ROI
+    error's condition of a positive true contribution was not stated; and the introduction
+    counted six sensitivity analyses.
+  \item Reworded: the recommendation on convergence (Section~\ref{sec:discussion}) and the last
+    sentence of the conclusion no longer call for strict convergence diagnostics as such, given
+    the first point above; ``where the sampler mixed'' is replaced by the cells it meant
+    (Section~\ref{sec:seeds}); findings~\ref{find:national} and~\ref{find:meta} now set the splits
+    beside the spend-share baseline; and finding~\ref{find:gains} no longer calls a large estimated uplift a
+    warning sign, which the estimated gain as a percentage of the model's own estimate does not
+    support, and it gives the number of configurations in which Meridian's estimate exceeded its
+    realized gain.
+  \item Corrected after a review of the revised paper: Section~\ref{sec:mcerror} called the
+    range of the contribution error across fitting seeds the range of an estimate;
+    Section~\ref{sec:pymcsens} set changes in the estimated share beside the Monte Carlo error
+    summed over the channels, and now gives the error of the estimated total (Supplementary Section~\suppref{app:sensdetail}), without the
+    statement that the change on Google data may be sampling noise, which those numbers did not
+    support; and Supplementary Table~\suppref{tab:pymcsens} is set on a landscape page so that it can be read.
+  \item Not undertaken at the review of 10 November: the review also proposed sending the
+    configurations to the platforms'
+    maintainers before publication, a shorter main text, moving the comparisons over more seeds
+    into the main text, a change to the abstract's ``closer than an estimate of zero'', and a test
+    of another selection rule for Robyn, which would need new fits because the candidate models
+    were not stored. Update of 16 November 2026: a later reviewer advised a shorter paper, and the
+    main text was then shortened.
+  \end{itemize}
+\item \emph{PyMC-Marketing's effect prior and geographic pooling.} Section~\ref{sec:pymcsens}
+  refits PyMC-Marketing's national model with the effect prior scaled by spend share that its
+  documentation describes, and its geographic model with the package's default of one adstock
+  and saturation parameter set per geography and channel. The cells, the one alternative of each
+  test, the baselines and the order of the fits were recorded after every other result had been
+  seen and before any of these fits ran. The prior is a new option of the adapter; with it off,
+  the adapter reproduced the frozen fit exactly on the two datasets checked. The \pmFits{} fits,
+  those two checks, three prior-only runs and two development runs ran on the separate ledger of
+  item 27 and used \revTwoHours{} machine-hours, which brought that ledger to \revAllHours{} of
+  its 10. Every planned fit ran. Two of the per-geography fits, on the first and fourth
+  evaluation datasets, repeat exploratory refits of finding~\ref{find:curves} (item 15) with the same
+  diagnostics; the plan did not say so. Chosen after the fits had been seen: setting the
+  misallocation beside the spend-share baseline of item 28; counting the losing plans over all 10
+  fits of a row and over the accepted ones; the counts of fits that credit media with more than
+  all of sales; the ranges of \Rhat{} and the fitting times; and setting the differences beside
+  the spread across fitting seeds and the Monte Carlo error. Supplementary Table~\suppref{tab:pymcsens} gives the
+  differences from the study's setting for the estimated share only; the released summary
+  (\path{pymc_sensitivity_summary.csv}) gives them for every outcome.
+\end{enumerate}
+
+\paragraph{After the pre-publication review of the configurations.}
+On 18 November 2026 the author asked each platform's maintainers for comments on its configuration.
+A comment on Robyn's selection rule and the settings the Meridian team recommended led to the two items
+below. Each was recorded in the decision log before any of its fits ran, and neither changes a
+frozen result.
+\begin{enumerate}[resume]
+\item \emph{Robyn's cluster representatives (S7).} Section~\ref{sec:s7} refits Robyn's national
+  model on the reference profile at the frozen settings and keeps every cluster representative; the
+  frozen fits stored only the selected one. The refits, the checks, the reported figures and the
+  order were recorded before any refit ran. The refits ran through a separate script that copies
+  the adapter's run; the adapter was not edited. All \sSevenFits{} reproduced the frozen selected
+  model exactly and none ran twice. S7 used \sSevenHours{} machine-hours on its own ledger, under a
+  cap of 15 set in advance. Chosen after the refits had been seen: the pooled counts over a
+  generator's representatives, the comparisons with an estimate of zero, and the per-refit counts
+  of zero curves. The released summaries (\path{s7_robyn_representatives*.csv}) give every figure
+  fixed in advance, including the selected one's rank in each refit; with equal gains sharing the
+  best rank, $(n+1)/2$ overstates the expected realized-gain rank under random selection in
+  \sSevenEqualPlanFits{} refits.
+\item \emph{The Meridian team's settings (S8).} Section~\ref{sec:s8} refits every Meridian cell
+  that has evaluation fits in the paper with three settings changed together: the outcome declared
+  as revenue with the default prior on each channel's share of it, the model fitted on the training
+  weeks alone, and the held-out window's response computed from new data. The cells, the settings,
+  the checks, the reported figures and the statistics behind the two statements the abstract
+  makes about Meridian were recorded before any of its fits ran. The abstract, since shortened to
+  200 words, gives both statements by their figures. The settings are new options of Meridian's
+  adapter, off by default; with them
+  off the adapter hands the sampler the same model as at the freeze. Two checks had to pass before
+  any fit counted, and both did: on models that hold the window, the new-data route gave the
+  adapter's own response at every multiplier and its window contributions within $10^{-15}$; and
+  one fit per kind of model passed every per-fit check and was scored. The package predicts no
+  outcome for weeks outside the model, so S8 has no held-out prediction. All \sEightFits{} fits ran
+  once, in a fixed order, from committed code, and the first of each cell were checked before the
+  rest ran. S8 used \sEightHours{} machine-hours on its own ledgers, its checks and development
+  runs included, under a cap of \sEightCap{} set in advance. Claude Code and Codex each recomputed
+  the summaries from the stored records with code of their own, and both agreed with them. Chosen
+  after the fits had been seen: which of the subsets fixed in advance the paper prints (the
+  datasets whose fits met the practitioner standard in both runs, the rule fixed for the
+  statement on Meta data), the comparison with an estimate of zero, and the grouping of Meta's
+  cells by their number of channels. The released summaries (\path{s8_*.csv}) give every figure
+  fixed in advance, for every subset.
+\end{enumerate}
+
+\paragraph{After a later internal review.}
+An internal referee review of 8 December 2026 asked whether per-capita data would change
+PyMC-Marketing's geographic results. The item below was recorded in the decision log before any of
+its fits ran and changes no frozen result.
+\begin{enumerate}[resume]
+\item \emph{PyMC-Marketing's geographic model on per-capita data.} The geographic model was
+  refitted on Google reference data, all 10 evaluation datasets, at the frozen settings and seed,
+  with each geography's media and sales divided by its population. The shapes stayed shared across
+  geographies. The cell, the one alternative, the statistics and the rule for reading them were
+  recorded before any of these fits ran. The rule: per-capita data restore the bend if a refit's
+  median bend over its curves is below 0.95 in at least eight of the ten refits; they do not if
+  it is within 0.02 of 1 in at least eight; otherwise, or if the chains disagree (\Rhat{} of 1.2
+  or more) in three or more refits, the question stays open. The division is a new option of the
+  adapter, off by default; with it off, the adapter repeated a stored output exactly, before the
+  ten refits and after them. Every refit ran once. The median bend was
+  \pmGoogleGeoPerCapitaBend{} in every refit (\pmGoogleGeoPerCapitaBendLo{} to
+  \pmGoogleGeoPerCapitaBendHi), so by the rule per-capita data did not restore the bend. Nine
+  refits met the strict standard, against seven of the frozen fits; the three frozen fits that
+  had missed it (\Rhat{} \pmGoogleGeoPerCapitaMissRhatLo{} to \pmGoogleGeoPerCapitaMissRhatHi{}
+  against 1.01, one of them also short on tail ESS) met it per capita. In the refit of the sixth
+  evaluation dataset, whose frozen fit had been accepted, the chains disagreed (\Rhat{}
+  \pmGoogleGeoPerCapitaRhat). Median contribution error was
+  \pmGoogleGeoPerCapitaErrMedia\% of the true media effect, as in the frozen fits; the median
+  estimated share was \pmGoogleGeoPerCapitaShare\% of sales against a true \pmGoogleGeoTrue\%; and
+  all ten plans did worse than the existing one. Chosen after the refits had been seen: the bends
+  of the single curves. One of the eight curves of the sixth dataset's refit bent
+  (\pmGoogleGeoPerCapitaOneCurve); the \pmGoogleGeoPerCapitaCurves{} curves of the other nine had
+  bends of \pmGoogleGeoPerCapitaCurvesLo{} to \pmGoogleGeoPerCapitaCurvesHi. The test covers one
+  cell and one treatment of population, with the shapes shared. Its 13 runs (one development
+  attempt, two verifications and the ten refits) used \pmGoogleGeoPerCapitaMinutes{}
+  machine-minutes on a ledger of their own, under a cap of 30 minutes a run set in advance. The
+  released results (\path{exploration/pymc_geo_per_capita/}) give every figure fixed in advance.
+\end{enumerate}
+
+% The closing note: what the paper prints of this record. Completed from the ledger of the shortening.
+\paragraph{What the paper prints of this record.}
+The table of the paper's Appendix~\ref{app:deviations} gives, for each item: the change, whether
+fits were rerun and what had been seen when the change was decided. Notes under the table say more
+about items 18, 19, 21, 24, 27, 28, 29, 30 and 31. The rest of each item's text is in this file only;
+item 30, added after the paper was shortened, is printed there in full.
+
+\paragraph{What the paper no longer prints of its sensitivity analyses.}
+The paper was shortened before publication. Its Section~\ref{sec:sensitivity} was regrouped by the
+question each analysis asks, and the longer accounts moved to an appendix, which is now Supplementary
+Section~\suppref{app:sensdetail}. The
+statements below were cut and are in neither place. Where they hold numbers, the paper's tables or
+the results archive hold them too.
+\begin{itemize}
+\item \emph{Harmonized monitoring (S1).} The time effects $\mu_t$ are a linear function of the
+  sampled knot values, and the channel coefficients $\beta_m$ a function of the sampled ROI under
+  the prior used.
+\item \emph{The practitioner convergence standard.} The repeat screen reused existing pilots and
+  ran the missing ones.
+\item \emph{The intermediate convergence standard.} ``The strict standard and the practitioner one
+  are far apart, and a fit can miss the strict one narrowly.'' On PyMC Labs data PyMC-Marketing had
+  the lowest contribution error in the common seeds of all three profiles, and on Google data in
+  none. Neither screen admitted PyMC-Marketing's national model on Meta data, so it has no
+  evaluation fits to judge. The two tables of the comparisons under this standard are in the
+  results archive (\path{revision/intermediate_accuracy_national.csv} and
+  \path{revision/intermediate_accuracy_geographic.csv}).
+\item \emph{Fitting seeds.} Across datasets the contribution error ranged over
+  \seedMeridianBetweenLo{} to \seedMeridianBetweenHi{} points of sales for Meridian and
+  \seedPymcBetweenLo{} to \seedPymcBetweenHi{} for PyMC-Marketing on PyMC Labs and Google data. The
+  verdict varied with the seed
+  on all three datasets for PyMC-Marketing on Google data and for Meridian on Meta data, and on
+  one for Meridian on PyMC Labs data. All \seedRobynFits{} of Robyn's fits were accepted, since its
+  acceptance rule does not test convergence.
+\item \emph{Training-only scaling (S2) and media history (S3).} In S2 the default prior computed
+  from the training weeks was passed explicitly. In S3 acceptance under the strict standard was
+  \sThreeAccSThree{} fits against \sThreeAccFrozen{} in the frozen run.
+\item \emph{Priors on the total media effect.} ``The first version of this paper did not state
+  these values or test their influence.'' On Meta data Meridian's estimate under the default
+  prior, \psMetaDefaultShare\%, is \psMetaDefaultTimes{} times the true share. ``The mean of 60\%
+  and the narrower prior were accepted about as often as the default
+  (\priorSensMeanHighAccepted{} and \priorSensNarrowAccepted{} fits).''
+\item \emph{Allocation conventions (S5).} ``How far the plans may move therefore matters: at the
+  narrowest bounds the median plan gains a little rather than losing, and fewer plans lose.''
+\item \emph{The opening of the section.} The frozen evaluation and the first seven analyses ran
+  inside the 66 hours that the 72-hour allowance leaves for fitting after its 6 reserved hours.
+\end{itemize}
+
+\paragraph{What the paper no longer prints of its exploratory findings and results.}
+The paper has seven exploratory findings where it had eleven. The findings on rejected
+configurations, on credible intervals and on the tested sensitivities were deleted because other
+sections say what they said, and the finding on attribution error and allocation quality became
+one sentence under finding~\ref{find:gains}. The two exploratory diagnostics are in the
+Supplementary Section~\suppref{app:exploratory}; the sentence on a later test that closed each of them
+stands in findings~\ref{find:bias} and~\ref{find:curves} instead. The statements below were cut and are nowhere
+else in the paper in words; the tables hold their numbers.
+\begin{itemize}
+\item \emph{Attribution error and allocation quality.} ``Allocation seems to depend more on the
+  relative shapes of the channels' response curves than on their levels. This finding is
+  tentative.'' ``On PyMC Labs geo16, the three platforms' contribution errors ranged from 25 to
+  66\%, yet each platform's plans fell a median of at most 1\% short of the oracle's
+  (Table~\ref{tab:national}).''
+\item \emph{Credible intervals.} ``PyMC-Marketing on Meta data covered 34\% despite very wide
+  intervals'' (Table~\ref{tab:bias}).
+\item \emph{National models.} ``Meta data: no platform had the advantage''
+  (finding~\ref{find:meta} gives the results).
+\item \emph{Other outcomes named in the protocol.} The contribution error of Meridian's geographic
+  models over the geography-and-channel cells on PyMC Labs data is close to the error of their
+  national totals. The scale-normalized forecast errors are close to the test MAPE.
+\end{itemize}
+
+\paragraph{What the paper no longer prints of its design, its discussion and its appendices.}
+Sections~\ref{sec:related}, \ref{sec:design} and~\ref{sec:discussion} and the appendices that are now
+Supplementary Sections~\suppref{app:optimizer}, \suppref{app:sensdetail} and~\suppref{app:exploratory} were shortened last, mostly by rewriting passages
+that said what another part of the paper says. Section~\ref{sec:outcomes} now holds the one
+statement of Meridian's exclusion from the forecast comparison, with the full account in the
+Supplementary Section~\suppref{app:meridianfit}, and the statement on code and data availability says what
+the fingerprints cover. The statements below were cut and are nowhere else in the paper in words.
+\begin{itemize}
+\item \emph{Related work.} The earlier benchmark measured effective samples per second, and this
+  study the wall-clock time of a complete iteration.
+\item \emph{Media shares.} PyMC Labs' reference profile uses the preset's effect sizes, spend levels
+  and sales rate unchanged, and the study's only changes to that family are the seed patch and
+  the extensions. Meridian's notebook simulates three impression channels and one
+  reach-and-frequency channel, and the study's reference profile has eight impression channels.
+  With 16 channels PyMC Labs' and Google's effect sizes are halved, and Meta's spend shares are
+  split again.
+\item \emph{Meta's spend correlations.} ``One consequence of Meta's settings should be read with
+  the results.''
+\item \emph{The two denominators.} The zero estimate, ``media does nothing'', serves as a
+  baseline. Points of sales are what a planner would misstate. ``That asymmetry comes from the
+  estimates, not from the error measure.''
+\item \emph{Allocation conventions (S5).} On Google data, at the narrowest bounds, about a quarter to a half of
+  PyMC-Marketing's and Robyn's plans still lose; the paper's Section~\ref{sec:s5} gives the
+  shares.
+\item \emph{A longer search for Robyn (S4).} ``S4 asks what a longer search changes.'' It also
+  bought ``a different selected model on several seeds''.
+\item \emph{Implications for practitioners.} ``Where independent evidence suggests the existing
+  plan is close to optimal, treat a large promised reallocation gain with particular
+  scepticism.'' ``Performance on one generator does not establish performance on another.'' ``This study's
+  pre-specified protocol covered observational fitting only''.
+\item \emph{Limitations.} An analyst revises a model ``until the results are plausible''.
+  ``Several decisions were made during the study, none with reference to any model's accuracy:
+  the repaired configuration (after 41 of 57 cells were screened, on diagnostics and run times),
+  the Meta media16 redraws, flagging rather than re-running fits timed off mains power, and the
+  oracle's resolution (after scoring, on truth-side numbers only).'' Items 6, 9, 10 and 11 of this
+  record give each of these decisions.
+\end{itemize}
+
+\paragraph{What moved to the supplement.}
+After the shortening, the paper's appendices other than Appendix~\ref{app:deviations} moved to the
+supplement (\path{paper/supplement.pdf}, also a file of the deposit): the common budget optimizer,
+the screen of every configuration cell, Meridian's held-out predictions, the longer accounts of the
+sensitivity analyses and the exploratory diagnostics, with 17 tables and one figure. Their text and
+numbers are unchanged; only the cross-references were reworded. Four tables stay in the paper, in
+its Appendix~\ref{app:tables}: Tables~\ref{tab:s8}, \ref{tab:pracnat}, \ref{tab:planned}
+and~\ref{tab:workflow}.
+
+\end{document}
