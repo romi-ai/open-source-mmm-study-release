@@ -1,6 +1,12 @@
 # Open-source MMM study
 
-Code, protocol and paper for *Open-source marketing mix models on each other's data: a pre-specified comparison of Meridian, PyMC-Marketing and Robyn* (Daren Brush, December 2026). The study compares Meridian, PyMC-Marketing and Robyn on synthetic data from Google, PyMC Labs and Meta generators. The manuscript is `paper/open-source-mmm-study.pdf` and the protocol is `docs/open_source_mmm_study_plan_2026-09-29.md`. The synthetic datasets, ground truth and results are archived separately at https://doi.org/10.5281/zenodo.23817380.
+Code, protocol and paper for *Open-source marketing mix models on each other's data: a pre-specified comparison of Meridian, PyMC-Marketing and Robyn* (Daren Brush, December 2026). The study compares Meridian, PyMC-Marketing and Robyn on synthetic data from Google, PyMC Labs and Meta generators.
+
+**Read the paper on SSRN:** https://papers.ssrn.com/sol3/papers.cfm?abstract_id=7808668
+
+To cite it: Brush, Daren (2026). *Open-source marketing mix models on each other's data: a pre-specified comparison of Meridian, PyMC-Marketing and Robyn*. SSRN. https://doi.org/10.2139/ssrn.7808668
+
+The protocol is `docs/open_source_mmm_study_plan_2026-09-29.md`. The synthetic datasets, ground truth and results are archived separately at https://doi.org/10.5281/zenodo.23817380.
 
 ## Contents
 
@@ -10,7 +16,7 @@ Code, protocol and paper for *Open-source marketing mix models on each other's d
 - `docs/`: the protocol
 - `envs/`: environment locks and the pinned generator source commits
 - `tests/`: tests
-- `paper/`: the manuscript, its source and the script that builds its tables and figures; the full record of the deviations from the protocol and of the changes after the freeze (`deviations-record.pdf`), which the paper's Appendix A gives as a table; and the supplement (`supplement.pdf`), with the sections and tables that the paper cites as Supplementary
+- `paper/`: the source copy of the manuscript (`open-source-mmm-study.pdf`), its LaTeX source and the script that builds its tables and figures; the full record of the deviations from the protocol and of the changes after the freeze (`deviations-record.pdf`), which the paper's Appendix A gives as a table; and the supplement (`supplement.pdf`), with the sections and tables that the paper cites as Supplementary
 - `scripts/oss_fetch_sources.sh`: fetches the generator sources at their pinned commits and applies the study's patches
 - `scripts/pymc_geo_saturation_diagnostic.py`: the exploratory refits of one dataset behind the paper's finding on PyMC-Marketing's straight-line response curves (PyMC-Marketing environment; writes under the results tree's sensitivity/s5/)
 - `scripts/true_marginal_returns.py`: the true marginal returns of the channels at the existing plan, behind the paper's explanation of the small achievable gain on Google data (study environment; writes the true_marginal_returns*.csv files under the results tree's sensitivity/)
